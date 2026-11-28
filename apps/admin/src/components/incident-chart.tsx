@@ -39,7 +39,7 @@ export function IncidentChart({
     <div>
       <div className={styles.head}>
         <h2 className={styles.title}>{title}</h2>
-        {showDemoTag ? <Tag tone="info">Demo</Tag> : null}
+        {showDemoTag ? <Tag tone="info">Prueba local</Tag> : null}
         <Button kind="ghost" onClick={() => setShowTable((value) => !value)}>
           {showTable ? 'Ver gráfico' : 'Ver tabla'}
         </Button>
@@ -47,7 +47,7 @@ export function IncidentChart({
 
       {showTable ? (
         <table className={styles.table}>
-          <caption className="sr-only">{title}, datos de demostración</caption>
+          <caption className="sr-only">{title}</caption>
           <thead>
             <tr>
               <th scope="col">Mes</th>
@@ -56,7 +56,7 @@ export function IncidentChart({
           </thead>
           <tbody>
             {data.map((point) => (
-              <tr key={point.label}>
+              <tr key={point.key ?? point.label}>
                 <th scope="row">
                   <span className={styles.swatch} style={{ background: toneFor(point.value) }} aria-hidden />
                   {point.label}
@@ -73,14 +73,14 @@ export function IncidentChart({
               const height = Math.max((point.value / max) * 100, 6);
               return (
                 <button
-                  key={point.label}
+                  key={point.key ?? point.label}
                   type="button"
                   className={styles.column}
                   onMouseEnter={() => setHovered(point.label)}
                   onMouseLeave={() => setHovered(null)}
                   onFocus={() => setHovered(point.label)}
                   onBlur={() => setHovered(null)}
-                  aria-label={`${point.label}: ${point.value} incidentes de demostración`}
+                  aria-label={`${point.label}: ${point.value} incidentes`}
                 >
                   {hovered === point.label ? (
                     <span className={styles.tooltip} role="tooltip">
@@ -101,8 +101,8 @@ export function IncidentChart({
       )}
 
       <p className={styles.footnote}>
-        Serie de demostración. El tono indica la magnitud; los valores exactos están en
-        la vista de tabla.
+        Conteo de incidentes registrados en la base de datos. El tono indica la magnitud;
+        los valores exactos están en la vista de tabla.
       </p>
     </div>
   );

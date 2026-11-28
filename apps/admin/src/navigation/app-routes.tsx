@@ -1,7 +1,7 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 
 import { AdminShell } from '../components/admin-shell';
-import { useDemo } from '../hooks/use-demo';
+import { useSession } from '../hooks/use-session';
 import { ContentPage } from '../pages/content';
 import { DashboardPage } from '../pages/dashboard';
 import { ErrorPage, NotFoundPage } from '../pages/error';
@@ -23,7 +23,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LoginGate />} />
-      <Route element={<RequireDemoSession />}>
+      <Route element={<RequireSession />}>
         <Route element={<AdminShell />}>
           <Route path="/panel" element={<DashboardPage />} />
           <Route path="/incidentes" element={<IncidentsPage />} />
@@ -41,19 +41,34 @@ export function AppRoutes() {
   );
 }
 
-/** A01. Skips straight to the dashboard when the demo session is already open. */
+/** A01. Skips straight to the dashboard when a session is already open. */
 function LoginGate() {
-  const { signedIn } = useDemo();
-  if (signedIn) return <Navigate to="/panel" replace />;
+  const { state } = useSession();
+  const location = useLocation();
+  if (state === 'activa') {
+    const from = (location.state as { from?: string } | null)?.from;
+    return <Navigate to={from && from !== '/' ? from : '/panel'} replace />;
+  }
+  if (state === 'restaurando') return <SessionCheck />;
   return <LoginPage />;
 }
 
 /**
- * Keeps the panel behind A01. This is only navigation, not security: there is no
- * backend or authorization in this stage.
+ * Keeps the panel behind A01. This guard only decides what to draw: every API call
+ * is authorized again on the server with the session token and the account role.
  */
-function RequireDemoSession() {
-  const { signedIn } = useDemo();
-  if (!signedIn) return <Navigate to="/" replace />;
+function RequireSession() {
+  const { state } = useSession();
+  const location = useLocation();
+  if (state === 'restaurando') return <SessionCheck />;
+  if (state !== 'activa') return <Navigate to="/" replace state={{ from: location.pathname }} />;
   return <Outlet />;
+}
+
+function SessionCheck() {
+  return (
+    <p role="status" style={{ padding: 32, color: 'var(--text-secondary)' }}>
+      Verificando la sesión…
+    </p>
+  );
 }

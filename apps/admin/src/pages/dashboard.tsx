@@ -2,85 +2,90 @@ import { CheckCircle2, Clock, Inbox, ShieldCheck, TriangleAlert, Users } from 'l
 import { useNavigate } from 'react-router-dom';
 
 import { IncidentChart } from '../components/incident-chart';
-import {
-  Button,
-  Card,
-  EmptyState,
-  Notice,
-  PageHead,
-  Tag,
-} from '../components/ui';
-import { useDemo } from '../hooks/use-demo';
-import { OPEN_STATUSES } from '../constants/incident-status';
-import { monthlyIncidents } from '../data/fixtures';
-import type { DemoIncident } from '../types/models';
+import { Button, Card, EmptyState, Notice, PageHead, Tag } from '../components/ui';
+import { CATEGORY_LABEL, STATUS_LABEL, formatTime, priorityTone } from '../constants/incident-status';
+import { useApi } from '../hooks/use-api';
+import type { Dashboard, Incident } from '../types/models';
 import styles from './pages.module.css';
 
 /**
- * A02 · Dashboard. KPIs are derived from the same data as the A03 table, so the
- * numbers never contradict each other. Times are sample values, not live data.
+ * A02 · Dashboard. Every number comes from the database and the page refreshes
+ * every few seconds, so a new SOS appears without reloading the page.
  */
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { visibleIncidents, teams, scenario } = useDemo();
+  const { data, error, loadedAt, reload } = useApi<Dashboard>('/admin/dashboard', 8_000);
 
-  const open = visibleIncidents.filter((incident) => OPEN_STATUSES.includes(incident.status));
-  const unassigned = open.filter((incident) => !incident.assignedTeamId);
-  const recent = visibleIncidents.slice(0, 2);
-
-  if (scenario === 'sin-datos') {
+  if (!data) {
     return (
       <>
         <PageHead title="Panel general" subtitle="Vista general del sistema" />
         <Card>
-          <EmptyState
-            icon={<Inbox size={36} />}
-            title="Sin datos de demostración"
-            body="El escenario activo no carga incidentes. Cámbialo en Configuración para volver a poblar el panel."
-            action={<Button onClick={() => navigate('/configuracion')}>Ir a Configuración</Button>}
-          />
+          {error ? (
+            <EmptyState
+              icon={<Inbox size={36} />}
+              title="No se pudo cargar el panel"
+              body={error.message}
+              action={<Button onClick={() => void reload()}>Reintentar</Button>}
+            />
+          ) : (
+            <p className={styles.muted}>Cargando datos del servidor…</p>
+          )}
         </Card>
       </>
     );
   }
+
+  const { kpis } = data;
 
   return (
     <div className={styles.stack}>
       <PageHead
         title="Panel general"
         subtitle="Vista general del sistema"
-        actions={<Tag tone="info">Demo</Tag>}
+        actions={<Tag tone="info">{`Actualizado ${formatTime(loadedAt)}`}</Tag>}
       />
 
+      {error ? <Notice tone="warning">{`Sin conexión con la API: se muestran los datos de las ${formatTime(loadedAt)}.`}</Notice> : null}
+
       <div className={styles.kpiGrid}>
-        <Kpi icon={<TriangleAlert size={18} color="var(--danger)" />} label="Incidentes" value={pad(open.length)} valueColor="var(--danger)" />
-        <Kpi icon={<Users size={18} color="var(--success)" />} label="Rescatistas" value={pad(teams.length + 1)} valueColor="var(--success)" />
-        <Kpi icon={<Clock size={18} color="var(--warning)" />} label="Pendientes" value={pad(unassigned.length)} valueColor="var(--warning)" />
-        <Kpi icon={<ShieldCheck size={18} color="var(--admin)" />} label="Servicios" rule />
+        <Kpi icon={<TriangleAlert size={18} color="var(--danger)" />} label="Incidentes abiertos" value={pad(kpis.openIncidents)} valueColor="var(--danger)" />
+        <Kpi
+          icon={<Users size={18} color="var(--success)" />}
+          label="Rescatistas activos"
+          value={pad(kpis.activeRescuers)}
+          detail={`${kpis.availableRescuers} en turno`}
+          valueColor="var(--success)"
+        />
+        <Kpi icon={<Clock size={18} color="var(--warning)" />} label="Sin asignar" value={pad(kpis.unassigned)} valueColor="var(--warning)" />
+        <Kpi
+          icon={<ShieldCheck size={18} color="var(--admin)" />}
+          label="Servicios"
+          value={data.services.database === 'ok' ? 'OK' : 'Falla'}
+          detail={data.services.database === 'ok' ? `BD ${data.services.databaseLatencyMs} ms` : 'Base de datos sin respuesta'}
+          valueColor={data.services.database === 'ok' ? 'var(--admin)' : 'var(--danger)'}
+        />
       </div>
 
       <Card>
-        <IncidentChart data={monthlyIncidents} />
+        <IncidentChart data={data.monthly} showDemoTag={false} />
       </Card>
 
       <Card>
         <h2 className={styles.sectionTitle}>Actividad reciente</h2>
-        {recent.length === 0 ? (
-          <p className={styles.muted}>No hay actividad en los datos de demostración.</p>
+        {data.recent.length === 0 ? (
+          <p className={styles.muted}>Todavía no hay incidentes registrados.</p>
         ) : (
-          recent.map((incident) => (
-            <ActivityRow
-              key={incident.id}
-              incident={incident}
-              onOpen={() => navigate(`/incidentes/${incident.id}`)}
-            />
+          data.recent.map((incident) => (
+            <ActivityRow key={incident.folio} incident={incident} onOpen={() => navigate(`/incidentes/${incident.folio}`)} />
           ))
         )}
+        <p className={styles.mutedSmall}>{kpis.last24h} incidentes recibidos en las últimas 24 horas.</p>
       </Card>
 
       <Notice tone="admin">
-        Las cifras provienen de los registros locales de demostración. No hay conexión
-        con ningún sistema de emergencias ni actualización en vivo.
+        Las cifras provienen de la base de datos del proyecto. Los incidentes son pruebas
+        locales: no hay conexión con el 911 ni con otros servicios de emergencia.
       </Notice>
     </div>
   );
@@ -90,14 +95,14 @@ function Kpi({
   icon,
   label,
   value,
+  detail,
   valueColor,
-  rule = false,
 }: {
   icon: React.ReactNode;
   label: string;
-  value?: string;
+  value: string;
+  detail?: string;
   valueColor?: string;
-  rule?: boolean;
 }) {
   return (
     <div className={styles.kpiCard}>
@@ -105,18 +110,15 @@ function Kpi({
         {icon}
         {label}
       </div>
-      {rule ? (
-        <div className={styles.kpiRule} aria-label="Sin dato disponible" />
-      ) : (
-        <div className={styles.kpiValue} style={{ color: valueColor }}>
-          {value}
-        </div>
-      )}
+      <div className={styles.kpiValue} style={{ color: valueColor }}>
+        {value}
+      </div>
+      {detail ? <div className={styles.mutedSmall}>{detail}</div> : null}
     </div>
   );
 }
 
-function ActivityRow({ incident, onOpen }: { incident: DemoIncident; onOpen: () => void }) {
+function ActivityRow({ incident, onOpen }: { incident: Incident; onOpen: () => void }) {
   const closed = incident.status === 'cerrado';
   return (
     <button type="button" className={styles.activityRow} onClick={onOpen}>
@@ -125,28 +127,20 @@ function ActivityRow({ incident, onOpen }: { incident: DemoIncident; onOpen: () 
         style={{ background: closed ? 'var(--success-surface)' : 'var(--danger-surface)' }}
         aria-hidden
       >
-        {closed ? (
-          <CheckCircle2 size={20} color="var(--success)" />
-        ) : (
-          <TriangleAlert size={20} color="var(--danger)" />
-        )}
+        {closed ? <CheckCircle2 size={20} color="var(--success)" /> : <TriangleAlert size={20} color="var(--danger)" />}
       </span>
       <span className={styles.activityText}>
         <span className={styles.activityTitle}>
-          {incident.id} · {incident.category}
+          {incident.folio} · {CATEGORY_LABEL[incident.category]} · {incident.zoneLabel}
         </span>
         <span className={styles.activityMeta}>
-          {labelFor(incident)} {incident.receivedAt}
+          {STATUS_LABEL[incident.status]} · recibido {formatTime(incident.receivedAt)}
+          {incident.assignee ? ` · ${incident.assignee.displayName}` : ' · sin asignar'}
         </span>
       </span>
-      {closed ? <Tag tone="success">En curso</Tag> : <Tag tone="danger">{incident.priority}</Tag>}
+      {closed ? <Tag tone="success">Cerrado</Tag> : <Tag tone={priorityTone[incident.priority]}>{incident.priority}</Tag>}
     </button>
   );
-}
-
-function labelFor(incident: DemoIncident): string {
-  if (incident.status === 'cerrado') return 'Despachado';
-  return 'Recibido';
 }
 
 function pad(value: number): string {

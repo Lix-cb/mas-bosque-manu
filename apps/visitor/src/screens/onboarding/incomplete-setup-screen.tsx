@@ -7,18 +7,30 @@ import { Notice } from '@/components/feedback';
 import { Screen, TopBar } from '@/components/layout';
 import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
-import { useDemo } from '@/hooks/use-demo';
+import { useAppState } from '@/hooks/use-app-state';
 import { color, space } from '@/constants/theme';
 
 /**
- * V03 · Incomplete setup. Warns about missing permissions or map data without
- * blocking access to SOS. "Completar configuración" → V02, "Continuar" → V04.
+ * V03 · Incomplete setup. Warns about missing permissions or offline content
+ * without blocking access to SOS. "Completar configuración" → V02, "Continuar" → V04.
  */
 export default function IncompleteSetupScreen() {
-  const { environment } = useDemo();
+  const { gps, packStatus, completeOnboarding } = useAppState();
+
   const locationLabel =
-    environment.permissions.location === 'granted' ? 'Ubicación · Permitida' : 'Ubicación · No permitido';
-  const mapLabel = environment.mapPackage === 'saved' ? 'Mapa descargado' : 'Mapa sin descargar';
+    gps === 'disponible'
+      ? 'Ubicación · Permitida'
+      : gps === 'apagado'
+        ? 'Ubicación · GPS apagado'
+        : gps === 'denegado'
+          ? 'Ubicación · No permitido'
+          : 'Ubicación · Pendiente';
+  const mapLabel = packStatus === 'guardado' ? 'Contenido sin conexión guardado' : 'Contenido sin conexión sin descargar';
+
+  const continueAnyway = async () => {
+    await completeOnboarding();
+    router.replace('/(tabs)/inicio');
+  };
 
   return (
     <Screen>
@@ -41,24 +53,24 @@ export default function IncompleteSetupScreen() {
       </Card>
 
       <Notice tone="warning" style={styles.notice}>
-        Sin estos permisos, es posible que no podamos determinar tu ubicación ni enviarte
-        ayuda en caso de emergencia.
+        Sin estos recursos, es posible que tu solicitud no incluya tu ubicación ni puedas
+        consultar referencias sin conexión.
       </Notice>
 
       <Txt variant="body" style={styles.body}>
-        Incluso con permisos, el envío depende de un canal de comunicación disponible y no
-        está garantizado.
+        Incluso con permisos, el envío depende de que tu teléfono alcance el servidor del
+        parque y no está garantizado.
       </Txt>
 
       <Button
         label="Completar configuración"
-        onPress={() => router.push('/permisos')}
+        onPress={() => router.push(packStatus === 'guardado' ? '/permisos' : '/mapa-descarga')}
         style={styles.primaryAction}
       />
       <Button
         label="Continuar de todos modos"
         kind="secondary"
-        onPress={() => router.push('/(tabs)/inicio')}
+        onPress={() => void continueAnyway()}
         style={styles.secondaryAction}
       />
 

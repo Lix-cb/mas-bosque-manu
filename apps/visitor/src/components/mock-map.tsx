@@ -1,19 +1,21 @@
 import { Feather } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import { Txt } from '@/components/typography';
+import type { CatalogEntry } from '@/services/content-pack';
 import { color, radius, space } from '@/constants/theme';
 
 /**
- * Illustrative map, not real cartography. It is a hand-drawn SVG (contour lines, a
- * dashed trail, the user dot and a few markers) with no map SDK, tiles or projected
- * coordinates. The "Mapa de muestra · No usar para navegar" label is always shown.
+ * Schematic plan, not cartography: a hand-drawn SVG (contour lines and a dashed
+ * trail) with markers placed at the plan positions published by the admin panel.
+ * There is no map SDK, tiles or geographic projection, and the
+ * "Plano esquemático · No usar para navegar" label is always shown.
  */
 
 export type MapMarker = {
   id: string;
-  kind: 'kit' | 'signal';
+  kind: 'kit' | 'signal' | 'trail' | 'place';
   /** Position inside the canvas, from 0 to 1. */
   x: number;
   y: number;
@@ -30,17 +32,19 @@ const CONTOURS = [
 
 const TRAIL = 'M44 212 C 92 198, 118 150, 168 128 S 258 108, 300 54';
 
+/**
+ * There is no "you are here" dot: the plan has no geographic projection, so a GPS
+ * fix cannot be placed on it honestly.
+ */
 export function MockMap({
   height = 150,
-  showUser = true,
-  markers = defaultMarkers,
+  markers = [],
   selectedMarkerId,
   onSelectMarker,
-  areaLabel = 'Sendero La Mesa',
+  areaLabel,
   style,
 }: {
   height?: number;
-  showUser?: boolean;
   markers?: MapMarker[];
   selectedMarkerId?: string | null;
   onSelectMarker?: (marker: MapMarker) => void;
@@ -64,12 +68,6 @@ export function MockMap({
           strokeDasharray="10 9"
           fill="none"
         />
-        {showUser ? (
-          <>
-            <Circle cx={168} cy={128} r={11} fill={color.mapUser} opacity={0.22} />
-            <Circle cx={168} cy={128} r={6.5} fill={color.mapUser} />
-          </>
-        ) : null}
       </Svg>
 
       {markers.map((marker) => (
@@ -89,7 +87,7 @@ export function MockMap({
 
       <View style={styles.disclaimer}>
         <Txt variant="caption" tone="textSecondary">
-          Mapa de muestra · No usar para navegar
+          Plano esquemático · No usar para navegar
         </Txt>
       </View>
     </View>
@@ -107,11 +105,7 @@ function MarkerPin({
 }) {
   const content = (
     <View style={[styles.marker, selected && styles.markerSelected]}>
-      {marker.kind === 'kit' ? (
-        <Feather name="plus-square" size={18} color={color.primary} />
-      ) : (
-        <Feather name="bookmark" size={16} color={color.primary} />
-      )}
+      <Feather name={MARKER_ICON[marker.kind]} size={marker.kind === 'kit' ? 18 : 16} color={color.primary} />
     </View>
   );
 
@@ -138,10 +132,22 @@ function MarkerPin({
   );
 }
 
-export const defaultMarkers: MapMarker[] = [
-  { id: 'kit-la-mesa', kind: 'kit', x: 0.74, y: 0.45, label: 'Kit médico · Sendero La Mesa' },
-  { id: 'senal-m03', kind: 'signal', x: 0.26, y: 0.56, label: 'Señal M-03' },
-];
+/** Markers for the catalog entries that have a position on the plan. Ids are catalog keys. */
+export function markersFromCatalog(entries: CatalogEntry[]): MapMarker[] {
+  return entries.flatMap((entry) => {
+    if (entry.mapX === null || entry.mapY === null) return [];
+    const kind: MapMarker['kind'] =
+      entry.kind === 'kit' ? 'kit' : entry.kind === 'senal' ? 'signal' : entry.kind === 'ruta' ? 'trail' : 'place';
+    return [{ id: entry.key, kind, x: entry.mapX, y: entry.mapY, label: entry.name }];
+  });
+}
+
+const MARKER_ICON: Record<MapMarker['kind'], React.ComponentProps<typeof Feather>['name']> = {
+  kit: 'plus-square',
+  signal: 'bookmark',
+  trail: 'navigation',
+  place: 'map-pin',
+};
 
 const styles = StyleSheet.create({
   wrapper: {

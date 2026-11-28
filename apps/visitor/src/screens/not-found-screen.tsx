@@ -18,8 +18,7 @@ export default function NotFoundScreen() {
         Esta ruta no existe
       </Txt>
       <Txt variant="body" style={styles.body}>
-        No hay una pantalla para «{pathname}». Vuelve al inicio para continuar la
-        demostración.
+        No hay una pantalla para «{pathname}». Vuelve al inicio para continuar.
       </Txt>
       <Button
         label="Volver al inicio"

@@ -5,40 +5,40 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { IncidentCard } from '@/components/incident-parts';
 import { OperationScreen, ShieldGlyph } from '@/components/shell';
 import { Button, Card, Notice, Txt } from '@/components/ui';
-import { useDemo } from '@/hooks/use-demo';
+import { formatTime } from '@/constants/format';
+import { useAppState } from '@/hooks/use-app-state';
 import { color, minTouchTarget, radius, space } from '@/constants/theme';
 
 type Filter = 'activas' | 'todas' | 'cerradas';
 
-const CLOSED: string[] = ['cerrado'];
-
 /**
  * R02 · Active alerts, and R09 · No alerts.
- * An empty inbox (R09) is a different state from a sync failure (R08): being
+ * The list is what the server returned on the last refresh (every few seconds while
+ * the app is open). An empty inbox (R09) is different from a failed refresh: being
  * offline does not mean there are no emergencies.
  */
 export default function AlertsScreen() {
-  const { incidents, inboxEmpty, sync } = useDemo();
+  const { incidents, lastSyncAt, syncError, profile, pending } = useAppState();
   const [filter, setFilter] = useState<Filter>('activas');
 
+  const open = useMemo(() => incidents.filter((incident) => incident.status !== 'cerrado'), [incidents]);
   const visible = useMemo(() => {
-    if (inboxEmpty) return [];
     if (filter === 'todas') return incidents;
-    if (filter === 'cerradas') return incidents.filter((i) => CLOSED.includes(i.status));
-    return incidents.filter((i) => !CLOSED.includes(i.status));
-  }, [filter, incidents, inboxEmpty]);
+    if (filter === 'cerradas') return incidents.filter((incident) => incident.status === 'cerrado');
+    return open;
+  }, [filter, incidents, open]);
 
-  const activeCount = inboxEmpty ? 0 : incidents.filter((i) => !CLOSED.includes(i.status)).length;
-  const unassigned = inboxEmpty ? 0 : incidents.filter((i) => !i.assignedTeamId && !CLOSED.includes(i.status)).length;
+  const unassigned = open.filter((incident) => !incident.assignee).length;
+  const mine = open.filter((incident) => incident.assignee?.id === profile?.id).length;
 
-  if (inboxEmpty) return <EmptyInbox />;
+  if (open.length === 0 && lastSyncAt && !syncError && filter === 'activas') return <EmptyInbox />;
 
   return (
     <OperationScreen title="Alertas activas">
       <Card tone="soft">
         <View style={styles.countRow}>
           <Txt variant="section" tone="textPrimary">
-            {activeCount} alertas activas
+            {open.length} alertas activas
           </Txt>
           <Txt variant="section" tone="textMuted">
             •
@@ -48,7 +48,8 @@ export default function AlertsScreen() {
           </Txt>
         </View>
         <Txt variant="support" style={styles.countHint}>
-          Datos simulados · última consulta 10:24
+          {lastSyncAt ? `Última consulta al servidor: ${formatTime(lastSyncAt)}` : 'Consultando al servidor…'}
+          {mine > 0 ? ` · ${mine} asignadas a ti` : ''}
         </Txt>
       </Card>
 
@@ -68,10 +69,7 @@ export default function AlertsScreen() {
                 pressed && styles.pressed,
               ]}
             >
-              <Txt
-                variant="bodyStrong"
-                style={selected ? styles.filterLabelSelected : styles.filterLabelIdle}
-              >
+              <Txt variant="bodyStrong" style={selected ? styles.filterLabelSelected : styles.filterLabelIdle}>
                 {option[0].toLocaleUpperCase('es-MX') + option.slice(1)}
               </Txt>
             </Pressable>
@@ -79,11 +77,19 @@ export default function AlertsScreen() {
         })}
       </View>
 
-      {sync === 'sin_conexion' ? (
+      {syncError ? (
         <Notice tone="warning" style={styles.syncNotice}>
-          La lista procede de la copia local. La central no ha confirmado consultas
-          recientes.
+          {`Sin conexión con el servidor. La lista es la última confirmada${lastSyncAt ? ` (${formatTime(lastSyncAt)})` : ''}; puede haber alertas nuevas.`}
         </Notice>
+      ) : null}
+
+      {pending.length > 0 ? (
+        <Notice tone="warning" style={styles.syncNotice}>
+          {`${pending.length} ${pending.length === 1 ? 'cambio' : 'cambios'} sin confirmar por el servidor.`}
+        </Notice>
+      ) : null}
+      {pending.length > 0 ? (
+        <Button label="Ver cambios pendientes" kind="secondary" onPress={() => router.push('/sin-conexion')} style={styles.pendingAction} />
       ) : null}
 
       {visible.length === 0 ? (
@@ -92,23 +98,18 @@ export default function AlertsScreen() {
             Sin resultados en este filtro
           </Txt>
           <Txt variant="support" style={styles.noResultsBody}>
-            No hay incidentes de demostración para «{filter}». Cambia de filtro para ver
-            los demás.
+            No hay incidentes para «{filter}». Las cerradas incluyen los últimos tres días.
           </Txt>
-          <Button
-            label="Ver todas"
-            kind="secondary"
-            onPress={() => setFilter('todas')}
-            style={styles.noResultsAction}
-          />
+          <Button label="Ver todas" kind="secondary" onPress={() => setFilter('todas')} style={styles.noResultsAction} />
         </Card>
       ) : (
         <View style={styles.list}>
           {visible.map((incident) => (
             <IncidentCard
-              key={incident.id}
+              key={incident.folio}
               incident={incident}
-              onPress={() => router.push(`/incidente/${incident.id}`)}
+              mine={incident.assignee?.id === profile?.id}
+              onPress={() => router.push(`/incidente/${incident.folio}`)}
             />
           ))}
         </View>
@@ -117,9 +118,20 @@ export default function AlertsScreen() {
   );
 }
 
-/** R09: empty inbox. */
+/** R09: empty inbox, confirmed by the server. */
 function EmptyInbox() {
-  const { setInboxEmpty, sync } = useDemo();
+  const { refreshIncidents, lastSyncAt } = useAppState();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshIncidents();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
     <OperationScreen title="Sin alertas">
       <Card tone="soft" style={styles.emptyCard}>
@@ -137,14 +149,15 @@ function EmptyInbox() {
           Última consulta
         </Txt>
         <Txt variant="support" style={styles.emptyMetaLine}>
-          {sync === 'conectado' ? 'Conectado · revisión confirmada' : 'Sin confirmar · copia local'}
+          Conectado · revisión confirmada a las {formatTime(lastSyncAt)}
         </Txt>
       </Card>
 
       <Button
-        label="Actualizar alertas"
-        onPress={() => setInboxEmpty(false)}
-        accessibilityHint="Vuelve a mostrar la bandeja de demostración"
+        label={refreshing ? 'Actualizando…' : 'Actualizar alertas'}
+        onPress={() => void refresh()}
+        disabled={refreshing}
+        accessibilityHint="Vuelve a consultar al servidor"
         style={styles.emptyAction}
       />
 
@@ -172,6 +185,7 @@ const styles = StyleSheet.create({
   filterLabelIdle: { color: color.primaryDeep },
   filterLabelSelected: { color: color.textOnDark },
   syncNotice: { marginTop: space.md },
+  pendingAction: { marginTop: 8 },
   list: { marginTop: space.md, gap: 12 },
   noResults: { marginTop: space.md },
   noResultsBody: { marginTop: 8 },

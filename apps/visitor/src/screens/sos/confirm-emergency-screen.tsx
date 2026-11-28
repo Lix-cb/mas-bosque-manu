@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -6,13 +7,21 @@ import { Button } from '@/components/buttons';
 import { Notice } from '@/components/feedback';
 import { Screen, TopBar } from '@/components/layout';
 import { Txt } from '@/components/typography';
+import { useAppState } from '@/hooks/use-app-state';
 import { color, space } from '@/constants/theme';
 
 /**
  * V05 · Confirm emergency. A single confirmation step to avoid accidental requests.
- * Nothing is sent from here; it only navigates to V06.
+ * Nothing is sent from here; it starts looking for a GPS fix and opens V06.
  */
 export default function ConfirmEmergencyScreen() {
+  const { startFix } = useAppState();
+
+  // The fix needs a few seconds, so the search starts before the details form.
+  useEffect(() => {
+    startFix();
+  }, [startFix]);
+
   return (
     <Screen>
       <TopBar title="Solicitud de ayuda" backTo="/(tabs)/inicio" />
@@ -28,20 +37,20 @@ export default function ConfirmEmergencyScreen() {
       </Txt>
 
       <Txt variant="body" center style={styles.lead}>
-        La aplicación intentará compartir tu ubicación y los detalles que agregues. La
-        entrega depende de la comunicación disponible.
+        La aplicación intentará compartir tu ubicación y los detalles que agregues con el
+        servidor del parque. La entrega depende de la comunicación disponible.
       </Txt>
 
       <Notice tone="warning" style={styles.notice}>
-        No se ha enviado ninguna alerta. Este prototipo no contacta al personal de
-        emergencia.
+        Prueba local: la solicitud llega al servidor del proyecto y a sus rescatistas, no al
+        911. Si tu vida corre peligro, usa también cualquier otro medio disponible.
       </Notice>
 
       <Button
         label="Confirmar SOS"
         kind="danger"
         onPress={() => router.push('/sos/detalles')}
-        accessibilityHint="Abre el formulario de detalles de la simulación"
+        accessibilityHint="Abre el formulario de detalles de la solicitud"
       />
       <Button
         label="Cancelar"

@@ -1,28 +1,58 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OperationHeader, ShieldGlyph } from '@/components/shell';
-import { Button, Card, Txt } from '@/components/ui';
-import { useDemo } from '@/hooks/use-demo';
+import { ServerSettings } from '@/components/server-settings';
+import { Button, Card, Notice, Txt } from '@/components/ui';
+import { useAppState } from '@/hooks/use-app-state';
+import { ApiError } from '@/services/api';
+import { loadLastEmail } from '@/services/storage';
 import { color, iconSize, minTouchTarget, radius, screenPadding, space, typography } from '@/constants/theme';
 
 /**
- * R01 · Sign in. There is no real authentication: any input opens the demo
- * session, and nothing is stored or sent.
+ * R01 · Sign in. Credentials are checked by the API; only rescuer accounts can use
+ * this app. The session token is kept in the phone's secure storage.
  */
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { signIn } = useDemo();
-  const [user, setUser] = useState('equipo.alfa@demo.mx');
-  const [password, setPassword] = useState('demostracion');
+  const { signIn, sessionMessage, health } = useAppState();
+  const [user, setUser] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [showServer, setShowServer] = useState(false);
 
-  const enter = () => {
-    signIn();
-    router.replace('/(tabs)/alertas');
+  useEffect(() => {
+    void loadLastEmail().then((email) => setUser((current) => current || email));
+  }, []);
+
+  const enter = async () => {
+    if (!user.trim() || !password) {
+      setError('Escribe tu correo y tu contraseña.');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await signIn(user, password);
+      setPassword('');
+      router.replace('/(tabs)/alertas');
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.kind !== 'http') {
+        setError(`${caught.message} Revisa la dirección del servidor.`);
+        setShowServer(true);
+      } else {
+        setError(caught instanceof Error ? caught.message : 'No se pudo iniciar sesión.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const unreachable = health !== null && health.state !== 'disponible';
 
   return (
     <View style={styles.screen}>
@@ -44,6 +74,12 @@ export default function LoginScreen() {
           </Txt>
         </Card>
 
+        {sessionMessage ? (
+          <Notice tone="warning" style={styles.block}>
+            {sessionMessage}
+          </Notice>
+        ) : null}
+
         <Card style={styles.form}>
           <Txt variant="title" tone="textPrimary">
             Iniciar sesión
@@ -56,20 +92,28 @@ export default function LoginScreen() {
             value={user}
             onChangeText={setUser}
             autoCapitalize="none"
+            keyboardType="email-address"
           />
           <Field
             icon="lock"
             label="Contraseña"
-            hint="Credencial de demostración"
+            hint="La que te asignó la coordinación"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
           />
 
+          {error ? (
+            <Notice tone="danger" style={styles.block}>
+              {error}
+            </Notice>
+          ) : null}
+
           <Button
-            label="Ingresar a la central"
-            onPress={enter}
-            accessibilityHint="Entra al entorno de demostración. No valida credenciales."
+            label={submitting ? 'Verificando…' : 'Ingresar a la central'}
+            onPress={() => void enter()}
+            disabled={submitting}
+            accessibilityHint="Valida tus credenciales con el servidor del parque"
             style={styles.submit}
           />
         </Card>
@@ -82,12 +126,20 @@ export default function LoginScreen() {
             </Txt>
           </View>
           <Txt variant="caption" style={styles.restrictedBody}>
-            Solo personal de emergencias.
+            Solo personal de emergencias. Las cuentas desactivadas pierden el acceso de inmediato.
           </Txt>
         </Card>
 
+        <Button
+          label={showServer ? 'Ocultar servidor' : unreachable ? 'Servidor sin conexión · Configurar' : 'Servidor del parque'}
+          kind="ghost"
+          onPress={() => setShowServer((value) => !value)}
+          style={styles.block}
+        />
+        {showServer ? <ServerSettings /> : null}
+
         <Txt variant="overline" tone="textMuted" style={styles.footer}>
-          MÁS BOSQUE MANU · ENTORNO DEMOSTRATIVO
+          MÁS BOSQUE MANU · PRUEBA LOCAL
         </Txt>
       </ScrollView>
     </View>
@@ -102,6 +154,7 @@ function Field({
   onChangeText,
   secureTextEntry,
   autoCapitalize,
+  keyboardType,
 }: {
   icon: React.ComponentProps<typeof Feather>['name'];
   label: string;
@@ -110,6 +163,7 @@ function Field({
   onChangeText: (value: string) => void;
   secureTextEntry?: boolean;
   autoCapitalize?: 'none' | 'sentences';
+  keyboardType?: 'default' | 'email-address';
 }) {
   return (
     <View style={styles.field}>
@@ -128,6 +182,8 @@ function Field({
           onChangeText={onChangeText}
           secureTextEntry={secureTextEntry}
           autoCapitalize={autoCapitalize}
+          autoCorrect={false}
+          keyboardType={keyboardType}
           accessibilityLabel={label}
           placeholderTextColor={color.textMuted}
           style={styles.input}
@@ -143,6 +199,7 @@ const styles = StyleSheet.create({
   intro: {},
   introHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   introBody: { marginTop: 10 },
+  block: { marginTop: space.md },
   form: { marginTop: space.lg },
   field: { flexDirection: 'row', gap: 12, marginTop: space.md },
   fieldIcon: {

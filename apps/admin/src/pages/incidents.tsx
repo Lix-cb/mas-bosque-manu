@@ -1,57 +1,51 @@
 import { Inbox, Plus, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import {
-  Button,
-  Card,
-  ChipGroup,
-  EmptyState,
-  Field,
-  Modal,
-  Notice,
-  PageHead,
-  Tag,
-} from '../components/ui';
+import { Button, Card, ChipGroup, EmptyState, Field, Modal, Notice, PageHead, Tag } from '../components/ui';
 import { fieldStyles, tableStyles } from '../components/ui-styles';
-import { OPEN_STATUSES, STATUS_LABEL, statusTone } from '../constants/incident-status';
-import { useDemo } from '../hooks/use-demo';
-import type { DemoIncident, IncidentCategory } from '../types/models';
+import {
+  CATEGORY_LABEL,
+  PRIORITY_LABEL,
+  STATUS_LABEL,
+  formatDateTime,
+  formatTime,
+  statusTone,
+} from '../constants/incident-status';
+import { useApi } from '../hooks/use-api';
+import { useSession } from '../hooks/use-session';
+import type { Incident, IncidentCategory, IncidentPriority, Point, Trail } from '../types/models';
 import styles from './pages.module.css';
 
 type Filter = 'todos' | 'activos' | 'cerrados';
 
+const FILTER_QUERY: Record<Filter, string> = { todos: 'todos', activos: 'abiertos', cerrados: 'cerrados' };
+
 /**
- * A03 · Incident management: table, filters and search over local data.
- * "Nuevo reporte" creates a demo record in memory.
+ * A03 · Incident management. Filters and search run on the server, and the table
+ * refreshes every few seconds. "Nuevo reporte" records a request received by phone
+ * or radio, which then reaches the rescuer inbox.
  */
 export function IncidentsPage() {
   const navigate = useNavigate();
-  const { visibleIncidents, addIncident, scenario } = useDemo();
   const [filter, setFilter] = useState<Filter>('todos');
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
 
-  const rows = useMemo(() => {
-    const byFilter = visibleIncidents.filter((incident) => {
-      if (filter === 'activos') return OPEN_STATUSES.includes(incident.status);
-      if (filter === 'cerrados') return incident.status === 'cerrado';
-      return true;
-    });
-    const needle = normalize(query);
-    if (!needle) return byFilter;
-    return byFilter.filter((incident) =>
-      [incident.id, incident.category, incident.zone, incident.title].some((field) =>
-        normalize(field).includes(needle),
-      ),
-    );
-  }, [filter, query, visibleIncidents]);
-
-  const highlight = visibleIncidents.find((incident) => incident.status === 'recibido') ?? null;
+  const params = new URLSearchParams({ status: FILTER_QUERY[filter], order: 'recientes', limit: '300' });
+  if (query.trim()) params.set('q', query.trim());
+  const { data, error, loading, loadedAt, reload } = useApi<{ items: Incident[] }>(`/incidents?${params}`, 8_000);
+  const rows = data?.items ?? [];
+  const pendingQuery = useApi<{ items: Incident[] }>('/incidents?status=abiertos&order=prioridad&limit=50', 8_000);
+  const highlight = pendingQuery.data?.items.find((incident) => incident.status === 'nueva' && !incident.assignee) ?? null;
 
   return (
     <div className={styles.stack}>
-      <PageHead title="Gestión de incidentes" subtitle="Seguimiento de solicitudes recibidas" />
+      <PageHead
+        title="Gestión de incidentes"
+        subtitle="Seguimiento de solicitudes recibidas"
+        actions={loadedAt ? <Tag tone="info">{`Actualizado ${formatTime(loadedAt)}`}</Tag> : undefined}
+      />
 
       <div className={styles.toolbar}>
         <ChipGroup
@@ -75,21 +69,23 @@ export function IncidentsPage() {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar por ID, categoría o zona"
+            placeholder="Buscar por folio, categoría o zona"
             aria-label="Buscar incidentes en la tabla"
           />
         </div>
       </div>
 
+      {error ? <Notice tone="warning">{`No se pudo actualizar la tabla: ${error.message}`}</Notice> : null}
+
       <Card flush>
         {rows.length === 0 ? (
           <EmptyState
             icon={<Inbox size={36} />}
-            title={scenario === 'sin-datos' ? 'Sin datos de demostración' : 'Sin coincidencias'}
+            title={loading ? 'Cargando incidentes…' : 'Sin coincidencias'}
             body={
-              scenario === 'sin-datos'
-                ? 'El escenario activo no carga incidentes. Cámbialo en Configuración.'
-                : 'Ningún incidente de demostración coincide con el filtro o la búsqueda. No es un fallo de conexión.'
+              loading
+                ? 'Consultando la base de datos.'
+                : 'Ningún incidente coincide con el filtro o la búsqueda. No es un fallo de conexión.'
             }
             action={
               query ? (
@@ -106,34 +102,36 @@ export function IncidentsPage() {
         ) : (
           <div className={tableStyles.wrapper}>
             <table className={tableStyles.table}>
-              <caption className="sr-only">
-                Incidentes de demostración, {rows.length} registros
-              </caption>
+              <caption className="sr-only">Incidentes, {rows.length} registros</caption>
               <thead>
                 <tr>
                   <th scope="col">ID</th>
                   <th scope="col">Categoría</th>
                   <th scope="col">Estado</th>
                   <th scope="col">Zona</th>
+                  <th scope="col">Recibido</th>
+                  <th scope="col">Asignado</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((incident) => (
-                  <tr key={incident.id}>
+                  <tr key={incident.folio}>
                     <td>
                       <button
                         type="button"
                         className={tableStyles.rowButton}
-                        onClick={() => navigate(`/incidentes/${incident.id}`)}
+                        onClick={() => navigate(`/incidentes/${incident.folio}`)}
                       >
-                        {incident.id}
+                        {incident.folio}
                       </button>
                     </td>
-                    <td>{incident.category}</td>
+                    <td>{CATEGORY_LABEL[incident.category]}</td>
                     <td>
                       <Tag tone={statusTone[incident.status]}>{STATUS_LABEL[incident.status]}</Tag>
                     </td>
-                    <td>{incident.zone}</td>
+                    <td>{incident.zoneLabel}</td>
+                    <td>{formatDateTime(incident.receivedAt)}</td>
+                    <td>{incident.assignee ? incident.assignee.displayName : 'Sin asignar'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -144,19 +142,18 @@ export function IncidentsPage() {
 
       {highlight ? (
         <div className={styles.highlight}>
-          <h2 className={styles.highlightTitle}>{highlight.id} · Atención pendiente</h2>
+          <h2 className={styles.highlightTitle}>{highlight.folio} · Atención pendiente</h2>
           <p className={styles.highlightBody}>
-            {highlight.title} ·{' '}
-            {highlight.assignedTeamId ? 'Rescatista asignado' : 'Rescatista no asignado'}
+            {highlight.title} · {highlight.zoneLabel} · Rescatista no asignado · recibido {formatTime(highlight.receivedAt)}
           </p>
           <div className={styles.highlightActions}>
-            <Button kind="secondary" onClick={() => navigate(`/incidentes/${highlight.id}`)}>
+            <Button kind="secondary" onClick={() => navigate(`/incidentes/${highlight.folio}`)}>
               Ver detalle
             </Button>
-            <Button kind="secondary" onClick={() => navigate(`/incidentes/${highlight.id}`)}>
+            <Button kind="secondary" onClick={() => navigate(`/incidentes/${highlight.folio}#asignar`)}>
               Asignar
             </Button>
-            <Button kind="secondary" onClick={() => navigate(`/incidentes/${highlight.id}`)}>
+            <Button kind="secondary" onClick={() => navigate(`/incidentes/${highlight.folio}#estado`)}>
               Actualizar
             </Button>
           </div>
@@ -164,73 +161,82 @@ export function IncidentsPage() {
       ) : null}
 
       <Notice tone="admin">
-        Los cambios se guardan únicamente en memoria. Una versión real exigiría
-        autorización del servidor y registro de auditoría.
+        Cada cambio se valida en el servidor y queda registrado con el usuario y la hora en el
+        historial del incidente.
       </Notice>
 
-      <NewIncidentModal
-        open={creating}
-        onClose={() => setCreating(false)}
-        onCreate={(incident) => {
-          addIncident(incident);
-          setCreating(false);
-        }}
-        nextId={nextIncidentId(visibleIncidents)}
-      />
+      {creating ? (
+        <NewIncidentModal
+          onClose={() => setCreating(false)}
+          onCreated={(folio) => {
+            setCreating(false);
+            void reload();
+            navigate(`/incidentes/${folio}`);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
-function NewIncidentModal({
-  open,
-  onClose,
-  onCreate,
-  nextId,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onCreate: (incident: DemoIncident) => void;
-  nextId: string;
-}) {
+function NewIncidentModal({ onClose, onCreated }: { onClose: () => void; onCreated: (folio: string) => void }) {
+  const { request, notify } = useSession();
+  const catalog = useApi<{ trails: Trail[]; points: Point[] }>('/admin/catalog');
   const [title, setTitle] = useState('');
   const [zone, setZone] = useState('');
-  const [category, setCategory] = useState<IncidentCategory>('Lesión');
+  const [reference, setReference] = useState('');
+  const [category, setCategory] = useState<IncidentCategory>('lesion');
+  const [priority, setPriority] = useState<IncidentPriority>('alta');
+  const [description, setDescription] = useState('');
   const [touched, setTouched] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const titleError = touched && title.trim().length < 3;
+  const trails = (catalog.data?.trails ?? []).filter((trail) => trail.status !== 'retirado');
+  const points = (catalog.data?.points ?? []).filter((point) => point.status !== 'retirado');
 
-  const submit = () => {
+  const submit = async () => {
     setTouched(true);
     if (title.trim().length < 3) return;
-    onCreate({
-      id: nextId,
-      category,
-      status: 'nueva',
-      priority: 'media',
-      zone: zone.trim() || 'Zona de muestra',
-      title: title.trim(),
-      description: 'Registro creado desde el panel de demostración.',
-      receivedAt: '12:00',
-      assignedTeamId: null,
-      isDemo: true,
-    });
-    setTitle('');
-    setZone('');
-    setTouched(false);
+    setSaving(true);
+    setError(null);
+    const [type, id] = reference.split(':');
+    try {
+      const result = await request<{ incident: Incident }>('/incidents', {
+        body: {
+          title: title.trim(),
+          category,
+          priority,
+          zoneLabel: zone.trim() || null,
+          description: description.trim() || null,
+          trailId: type === 'trail' ? id : null,
+          pointId: type === 'point' ? id : null,
+        },
+      });
+      notify(`${result.incident.folio} registrado. Ya aparece en la bandeja de los rescatistas.`);
+      onCreated(result.incident.folio);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudo registrar el reporte.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <Modal
-      open={open}
-      title="Nuevo reporte de demostración"
-      description={`Se creará ${nextId} como registro local. No se envía a ningún servidor.`}
+      open
+      title="Nuevo reporte"
+      description="Para solicitudes recibidas por teléfono o radio. Se guarda en el servidor y llega a la bandeja de los rescatistas."
       onClose={onClose}
       actions={
         <>
           <Button kind="secondary" onClick={onClose}>
             Cancelar
           </Button>
-          <Button onClick={submit}>Crear registro</Button>
+          <Button onClick={() => void submit()} disabled={saving}>
+            {saving ? 'Guardando…' : 'Crear registro'}
+          </Button>
         </>
       }
     >
@@ -245,20 +251,41 @@ function NewIncidentModal({
             aria-invalid={titleError}
             placeholder="Ej. Caída reportada en el sendero"
           />
-          {titleError ? (
-            <p style={{ color: 'var(--danger)', fontSize: 13, marginTop: 6 }}>
-              Escribe al menos tres caracteres.
-            </p>
-          ) : null}
+          {titleError ? <p className={styles.fieldError}>Escribe al menos tres caracteres.</p> : null}
         </Field>
 
-        <Field label="Zona" htmlFor="new-incident-zone">
+        <Field label="Referencia del catálogo (opcional)" htmlFor="new-incident-reference">
+          <select
+            id="new-incident-reference"
+            className={fieldStyles.select}
+            value={reference}
+            onChange={(event) => setReference(event.target.value)}
+          >
+            <option value="">Sin referencia</option>
+            <optgroup label="Rutas">
+              {trails.map((trail) => (
+                <option key={trail.id} value={`trail:${trail.id}`}>
+                  {trail.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Lugares y señales">
+              {points.map((point) => (
+                <option key={point.id} value={`point:${point.id}`}>
+                  {point.name}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </Field>
+
+        <Field label="Zona (texto libre)" htmlFor="new-incident-zone">
           <input
             id="new-incident-zone"
             className={fieldStyles.input}
             value={zone}
             onChange={(event) => setZone(event.target.value)}
-            placeholder="Ej. Sendero La Mesa"
+            placeholder="Ej. Cerca del Acceso Norte"
           />
         </Field>
 
@@ -269,32 +296,41 @@ function NewIncidentModal({
             value={category}
             onChange={(event) => setCategory(event.target.value as IncidentCategory)}
           >
-            {(['Lesión', 'Caída', 'Consulta', 'Rescate', 'Otro'] as IncidentCategory[]).map(
-              (option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ),
-            )}
+            {(Object.keys(CATEGORY_LABEL) as IncidentCategory[]).map((option) => (
+              <option key={option} value={option}>
+                {CATEGORY_LABEL[option]}
+              </option>
+            ))}
           </select>
         </Field>
+
+        <Field label="Prioridad" htmlFor="new-incident-priority">
+          <select
+            id="new-incident-priority"
+            className={fieldStyles.select}
+            value={priority}
+            onChange={(event) => setPriority(event.target.value as IncidentPriority)}
+          >
+            {(Object.keys(PRIORITY_LABEL) as IncidentPriority[]).map((option) => (
+              <option key={option} value={option}>
+                {PRIORITY_LABEL[option]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Descripción (opcional)" htmlFor="new-incident-description">
+          <textarea
+            id="new-incident-description"
+            className={fieldStyles.textarea}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            maxLength={1000}
+          />
+        </Field>
+
+        {error ? <Notice tone="danger">{error}</Notice> : null}
       </div>
     </Modal>
   );
-}
-
-function nextIncidentId(incidents: DemoIncident[]): string {
-  const numbers = incidents
-    .map((incident) => Number.parseInt(incident.id.replace('MBM-', ''), 10))
-    .filter((value) => Number.isFinite(value));
-  const next = (numbers.length > 0 ? Math.max(...numbers) : 250) + 1;
-  return `MBM-${next.toString().padStart(4, '0')}`;
-}
-
-function normalize(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es-MX')
-    .trim();
 }

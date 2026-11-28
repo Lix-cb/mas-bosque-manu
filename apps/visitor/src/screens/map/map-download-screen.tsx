@@ -1,39 +1,45 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/buttons';
 import { Badge, Notice, ProgressBar } from '@/components/feedback';
 import { Screen, TopBar } from '@/components/layout';
+import { BUNDLED_BASEMAP } from '@/components/map/leaflet-map';
 import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
-import { useDemo } from '@/hooks/use-demo';
-import { DEMO_DATE } from '@/data/fixtures';
+import { formatDate, formatTime, timeAgo } from '@/data/report-presentation';
+import { useAppState } from '@/hooks/use-app-state';
+import type { StoredPack } from '@/services/content-pack';
 import { color, space } from '@/constants/theme';
+
+const STEP_LABEL = {
+  1: 'Paso 1 de 3 · Pidiendo el contenido al servidor',
+  2: 'Paso 2 de 3 · Guardando en el teléfono',
+  3: 'Paso 3 de 3 · Verificando la copia',
+} as const;
+
+const STEP_PERCENT = { 1: 20, 2: 70, 3: 95 } as const;
 
 /**
  * V14 · Map not downloaded, with V14-a (offline), V14-b (downloading), V14-c (failed)
- * and V14-d (saved). No file is downloaded; only the demo state changes.
+ * and V14-d (saved). The download stores the published trails, places, signs, kits
+ * and tips on the phone, and they stay available after restarting the app.
  */
 export default function MapDownloadScreen() {
-  const { environment, startDownload, cancelDownload } = useDemo();
+  const { download, packStatus, stored, health, downloadPack, cancelDownload } = useAppState();
+  const offline = health !== null && health.state !== 'disponible';
 
-  switch (environment.mapPackage) {
-    case 'downloading':
-      return <DownloadingBody onCancel={cancelDownload} percent={environment.downloadProgress} />;
-    case 'failed':
-      return <FailedBody onRetry={startDownload} />;
-    case 'saved':
-      return <SavedBody />;
-    default:
-      return (
-        <MissingBody
-          offline={environment.connectivity === 'offline'}
-          onDownload={startDownload}
-        />
-      );
+  if (download.status === 'descargando') {
+    return <DownloadingBody step={download.step} onCancel={cancelDownload} />;
   }
+  if (download.status === 'fallo') {
+    return <FailedBody message={download.message} hasPrevious={stored !== null} onRetry={() => void downloadPack()} />;
+  }
+  if (packStatus === 'guardado' && stored) return <SavedBody stored={stored} />;
+  return <MissingBody offline={offline} onDownload={() => void downloadPack()} />;
 }
 
 /** V14 (online) and V14-a (offline). */
@@ -58,22 +64,22 @@ function MissingBody({ offline, onDownload }: { offline: boolean; onDownload: ()
 
       <Txt variant="body" center={!offline} style={styles.body}>
         {offline
-          ? 'No has descargado los recursos del bosque y no hay conexión. Conéctate antes de entrar para intentar descargarlos.'
-          : 'Aún no has descargado los recursos del bosque. Necesitas conexión para guardarlos antes de consultarlos sin internet.'}
+          ? 'No has descargado los recursos del bosque y el servidor del parque no está al alcance. Conéctate a su red antes de entrar para descargarlos.'
+          : 'Aún no has descargado los recursos del bosque. Necesitas conexión con el servidor del parque para guardarlos antes de consultarlos sin conexión.'}
       </Txt>
 
       {offline ? (
-        <Badge label="Sin conexión" tone="warning" style={styles.badgeLeft} />
+        <Badge label="Sin conexión con el servidor" tone="warning" style={styles.badgeLeft} />
       ) : (
         <View style={styles.badgeCentered}>
-          <Badge label="Con conexión · Simulada" tone="info" />
+          <Badge label="Servidor del parque disponible" tone="info" />
         </View>
       )}
 
       {offline ? null : (
         <Notice tone="warning" style={styles.notice}>
-          Descarga demostrativa. La cartografía debe validarse antes de cualquier uso en
-          campo.
+          Se guardará un plano esquemático con referencias pendientes de validación. No es
+          cartografía para orientarse.
         </Notice>
       )}
 
@@ -81,21 +87,16 @@ function MissingBody({ offline, onDownload }: { offline: boolean; onDownload: ()
         label="Descargar mapa"
         onPress={onDownload}
         disabled={offline}
-        disabledHint={offline ? 'La descarga se habilitará únicamente cuando haya conexión.' : undefined}
+        disabledHint={offline ? 'La descarga se habilitará cuando el servidor del parque esté al alcance.' : undefined}
         style={styles.action}
       />
-      <Button
-        label="Volver al inicio"
-        kind="secondary"
-        onPress={() => router.replace('/(tabs)/inicio')}
-        style={styles.actionGap}
-      />
+      <Button label="Volver al inicio" kind="secondary" onPress={() => router.replace('/(tabs)/inicio')} style={styles.actionGap} />
     </Screen>
   );
 }
 
 /** V14-b: download in progress. */
-function DownloadingBody({ onCancel, percent }: { onCancel: () => void; percent: number }) {
+function DownloadingBody({ step, onCancel }: { step: 1 | 2 | 3; onCancel: () => void }) {
   return (
     <Screen>
       <TopBar title="Descargar mapa" backTo="/(tabs)/inicio" />
@@ -106,7 +107,7 @@ function DownloadingBody({ onCancel, percent }: { onCancel: () => void; percent:
         Guardando recursos del bosque
       </Txt>
 
-      <ProgressBar percent={percent} label={`Descarga simulada · ${percent} %`} />
+      <ProgressBar percent={STEP_PERCENT[step]} label={STEP_LABEL[step]} />
 
       <Txt variant="body" style={styles.body}>
         El mapa aún no está disponible sin conexión. Espera a que termine la descarga y se
@@ -114,16 +115,12 @@ function DownloadingBody({ onCancel, percent }: { onCancel: () => void; percent:
       </Txt>
 
       <Button label="Cancelar descarga" kind="secondary" onPress={onCancel} style={styles.action} />
-
-      <Notice tone="info" style={styles.notice}>
-        Este indicador es estático. No se realiza una descarga real.
-      </Notice>
     </Screen>
   );
 }
 
 /** V14-c: download failed. */
-function FailedBody({ onRetry }: { onRetry: () => void }) {
+function FailedBody({ message, hasPrevious, onRetry }: { message: string; hasPrevious: boolean; onRetry: () => void }) {
   return (
     <Screen>
       <TopBar title="Descargar mapa" backTo="/(tabs)/inicio" />
@@ -135,27 +132,38 @@ function FailedBody({ onRetry }: { onRetry: () => void }) {
       </Txt>
 
       <Txt variant="body" style={styles.body}>
-        Los recursos no se guardaron completos. Revisa tu conexión y el espacio disponible
-        antes de reintentar.
+        {message} Revisa tu conexión con la red del parque y el espacio disponible antes de reintentar.
       </Txt>
 
       <Notice tone="danger" style={styles.notice}>
-        El mapa no está disponible. No se usarán archivos incompletos.
+        {hasPrevious
+          ? 'No se usaron archivos incompletos: sigues teniendo la copia que ya estaba guardada.'
+          : 'El mapa no está disponible. No se usarán archivos incompletos.'}
       </Notice>
 
       <Button label="Reintentar" onPress={onRetry} style={styles.action} />
-      <Button
-        label="Volver al inicio"
-        kind="secondary"
-        onPress={() => router.replace('/(tabs)/inicio')}
-        style={styles.actionGap}
-      />
+      <Button label="Volver al inicio" kind="secondary" onPress={() => router.replace('/(tabs)/inicio')} style={styles.actionGap} />
     </Screen>
   );
 }
 
-/** V14-d: map saved. */
-function SavedBody() {
+/** V14-d: copy saved. */
+function SavedBody({ stored }: { stored: StoredPack }) {
+  const { downloadPack, health } = useAppState();
+  const [checking, setChecking] = useState(false);
+  const online = health?.state === 'disponible';
+  const { pack } = stored;
+  const kits = pack.points.filter((point) => point.kind === 'kit').length;
+
+  const update = async () => {
+    setChecking(true);
+    try {
+      await downloadPack();
+    } finally {
+      setChecking(false);
+    }
+  };
+
   return (
     <Screen>
       <TopBar title="Mapa sin conexión" backTo="/(tabs)/inicio" />
@@ -166,29 +174,39 @@ function SavedBody() {
         Mapa guardado
       </Txt>
 
-      <Badge label="Copia local · Simulada" tone="success" style={styles.badgeLeft} />
+      <Badge label="Copia guardada en este teléfono" tone="success" style={styles.badgeLeft} />
 
       <Card style={styles.card}>
-        <Txt variant="subtitle">La Primavera · Muestra v0.1</Txt>
+        <Txt variant="subtitle">La Primavera · versión {pack.version.slice(0, 7)}</Txt>
         <Txt variant="support" style={styles.cardLine}>
-          Guardado íntegro de ejemplo.
+          Guardado el {formatDate(stored.downloadedAt)} a las {formatTime(stored.downloadedAt)} ({timeAgo(stored.downloadedAt)})
         </Txt>
-        <Txt variant="support">{DEMO_DATE} · 10:20</Txt>
-        <Txt variant="support">Rutas, lugares, señales y kits provisionales.</Txt>
+        <Txt variant="support">
+          {pack.trails.length} rutas, {pack.points.length - kits} lugares y señales, {kits} kits y {pack.tips.length} consejos.
+        </Txt>
+        <Txt variant="support">
+          {pack.geo
+            ? `Incluye los caminos del bosque de OpenStreetMap (sin validar). ${
+                BUNDLED_BASEMAP ? 'El mapa base viene incluido en la app y no necesita internet.' : 'El mapa base requiere internet.'
+              }`
+            : pack.plan.label}
+        </Txt>
       </Card>
 
       <Notice tone="warning" style={styles.notice}>
-        Cartografía pendiente de validación. Tener mapa o GPS no garantiza que un SOS
-        llegue.
+        Referencias pendientes de validación. Tener mapa o GPS no garantiza que un SOS llegue.
       </Notice>
 
       <Button label="Abrir mapa" onPress={() => router.replace('/(tabs)/mapa')} />
       <Button
-        label="Volver al inicio"
+        label={checking ? 'Buscando cambios…' : 'Actualizar ahora'}
         kind="secondary"
-        onPress={() => router.replace('/(tabs)/inicio')}
+        onPress={() => void update()}
+        disabled={!online || checking}
+        disabledHint={!online ? 'Para actualizar, conéctate a la red del parque.' : undefined}
         style={styles.actionGap}
       />
+      <Button label="Volver al inicio" kind="secondary" onPress={() => router.replace('/(tabs)/inicio')} style={styles.actionGap} />
     </Screen>
   );
 }

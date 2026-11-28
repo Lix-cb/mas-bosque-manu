@@ -3,7 +3,8 @@
 // Renders every route with `react-dom/server` through Vite's SSR pipeline, so the
 // real components run (CSS modules included). It catches runtime errors that `tsc`
 // and ESLint cannot see, such as a misused hook or a component that throws on mount.
-// It does not replace a visual check in the browser.
+// Data requests run in effects, which server rendering skips, so pages render their
+// loading state. It does not replace a visual check in the browser.
 //
 // Usage: npm run smoke
 
@@ -43,7 +44,7 @@ let failures = 0;
 try {
   const load = (path) => vite.ssrLoadModule(path);
 
-  const { DemoProvider } = await load('/src/context/demo-provider.tsx');
+  const { SessionProvider } = await load('/src/context/session-provider.tsx');
   const { AdminShell } = await load('/src/components/admin-shell.tsx');
   const { LoginPage } = await load('/src/pages/login.tsx');
   const { DashboardPage } = await load('/src/pages/dashboard.tsx');
@@ -58,11 +59,11 @@ try {
 
   const h = createElement;
 
-  // The shell is mounted without the demo session guard so every page renders
-  // in a single pass.
+  // The shell is mounted without the session guard so every page renders in a
+  // single pass.
   const tree = (path) =>
     h(
-      DemoProvider,
+      SessionProvider,
       null,
       h(
         MemoryRouter,

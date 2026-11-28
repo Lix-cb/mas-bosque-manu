@@ -1,26 +1,60 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/buttons';
-import { Notice } from '@/components/feedback';
+import { Badge, Notice } from '@/components/feedback';
 import { BrandHeader, Screen, StatusChip } from '@/components/layout';
-import { MockMap } from '@/components/mock-map';
+import { MockMap, markersFromCatalog } from '@/components/mock-map';
+import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
-import { useDemo } from '@/hooks/use-demo';
+import { STATUS_SHORT, formatDate, formatTime, requestLabel, showOnHome } from '@/data/report-presentation';
+import { useAppState } from '@/hooks/use-app-state';
+import { needsDelivery, type OutboxRecord } from '@/services/sos-outbox';
+import type { GpsAvailability } from '@/types/models';
 import { color, minTouchTarget, radius, space } from '@/constants/theme';
+
+const GPS_CHIP: Record<GpsAvailability, { label: string; tone: 'success' | 'warning' }> = {
+  disponible: { label: 'GPS disponible', tone: 'success' },
+  apagado: { label: 'GPS apagado', tone: 'warning' },
+  denegado: { label: 'Ubicación no permitida', tone: 'warning' },
+  sin_permiso: { label: 'Ubicación sin permiso', tone: 'warning' },
+};
 
 /**
  * V04 · Home, and V04-a · Home without resources.
- * SOS is always reachable: missing GPS, connectivity or map data changes the layout
- * but never blocks the request.
+ * SOS is always reachable: missing GPS, server or offline content changes the
+ * layout but never blocks the request. The "Tu solicitud" card is the entry point
+ * to follow a request already sent from this phone.
  */
 export default function HomeScreen() {
-  const { environment } = useDemo();
-  const hasMap = environment.mapPackage === 'saved';
-  const gpsReady = environment.gps === 'available';
-  const online = environment.connectivity === 'online';
+  const { gps, health, packStatus, stored, catalog, activeRecord, retryDelivery, onboarded, completeOnboarding } =
+    useAppState();
+
+  // Reaching Home ends the first-run setup: next time the app opens here directly.
+  useEffect(() => {
+    if (!onboarded) void completeOnboarding();
+  }, [completeOnboarding, onboarded]);
+  const hasMap = packStatus === 'guardado';
+  const gpsReady = gps === 'disponible';
+  const online = health?.state === 'disponible';
   const degraded = !hasMap || !gpsReady || !online;
+
+  const markers = useMemo(
+    () => markersFromCatalog(catalog.filter((entry) => entry.kind === 'kit' || entry.kind === 'senal')),
+    [catalog],
+  );
+
+  const serverChip = !health
+    ? { label: 'Comprobando servidor…', tone: 'info' as const }
+    : health.state === 'disponible'
+      ? { label: 'Servidor del parque disponible', tone: 'info' as const }
+      : health.state === 'sin_base_de_datos'
+        ? { label: 'Servidor sin base de datos · tu SOS se guardará', tone: 'warning' as const }
+        : { label: 'Sin conexión con el servidor · tu SOS se guardará', tone: 'warning' as const };
+
+  const showRequest = activeRecord !== null && showOnHome(activeRecord);
 
   return (
     <Screen>
@@ -37,30 +71,28 @@ export default function HomeScreen() {
       </Txt>
 
       <View style={styles.chips}>
-        <StatusChip
-          label={gpsReady ? 'GPS disponible' : 'Ubicación no disponible'}
-          tone={gpsReady ? 'success' : 'warning'}
-        />
-        <StatusChip
-          label={online ? 'Conexión de muestra' : 'Sin conexión · No confirma entrega'}
-          tone={online ? 'info' : 'warning'}
-        />
+        <StatusChip label={GPS_CHIP[gps].label} tone={GPS_CHIP[gps].tone} />
+        <StatusChip label={serverChip.label} tone={serverChip.tone} />
       </View>
+
+      {showRequest && activeRecord ? (
+        <RequestCard record={activeRecord} onRetry={() => void retryDelivery(activeRecord.clientRequestId)} />
+      ) : null}
 
       {degraded ? <SosBlock /> : <SosCircle />}
 
       {hasMap ? (
         <>
-          <MockMap height={132} showUser={gpsReady} style={styles.map} />
+          <MockMap height={132} markers={markers} areaLabel="La Primavera" style={styles.map} />
           <Pressable
             onPress={() => router.push('/(tabs)/mapa')}
             accessibilityRole="button"
-            accessibilityLabel="Mapa local, muestra v0.1"
-            accessibilityHint="Abre el mapa sin conexión"
+            accessibilityLabel="Plano local guardado"
+            accessibilityHint="Abre el plano sin conexión"
             style={({ pressed }) => [styles.mapLink, pressed && styles.pressed]}
           >
             <Txt variant="body" tone="textSecondary" style={styles.mapLinkText}>
-              Mapa local · Muestra v0.1
+              Plano local · guardado el {formatDate(stored?.downloadedAt)}
             </Txt>
             <Feather name="arrow-right" size={20} color={color.primary} />
           </Pressable>
@@ -71,7 +103,7 @@ export default function HomeScreen() {
       ) : (
         <>
           <Notice tone="warning" style={styles.map}>
-            Sin mapa guardado. No hay vista previa disponible.
+            Sin contenido guardado. No hay vista previa del plano.
           </Notice>
           <Button
             label="Preparar mapa"
@@ -80,12 +112,42 @@ export default function HomeScreen() {
             style={styles.prepareButton}
           />
           <Txt variant="support" style={styles.tipLine}>
-            Puedes preparar una solicitud. Sin canal de comunicación, seguirá pendiente y no
-            se habrá avisado al personal.
+            Puedes preparar una solicitud. Si el servidor no está al alcance, quedará guardada en
+            este teléfono y nadie habrá sido avisado todavía.
           </Txt>
         </>
       )}
     </Screen>
+  );
+}
+
+/** Latest request sent from this phone, with its real delivery state. */
+function RequestCard({ record, onRetry }: { record: OutboxRecord; onRetry: () => void }) {
+  const pending = needsDelivery(record);
+  const status = record.report
+    ? `${STATUS_SHORT[record.report.status]} · actualizado ${formatTime(record.reportCheckedAt)}`
+    : record.delivery === 'rechazada'
+      ? 'Rechazada por el servidor'
+      : record.delivery === 'sin_confirmar'
+        ? 'Enviada, sin confirmación del servidor'
+        : 'Guardada en este teléfono, sin enviar';
+
+  return (
+    <Card style={styles.requestCard}>
+      <View style={styles.requestHead}>
+        <Txt variant="subtitle" style={styles.requestTitle}>
+          Tu solicitud · {requestLabel(record)}
+        </Txt>
+        <Badge label={pending ? 'Pendiente' : record.report ? 'En el servidor' : 'Sin enviar'} tone={pending ? 'warning' : 'success'} />
+      </View>
+      <Txt variant="support" style={styles.requestLine}>
+        {status}
+      </Txt>
+      <View style={styles.requestActions}>
+        <Button label="Ver estado" kind="secondary" onPress={() => router.push('/sos/estado')} style={styles.requestAction} />
+        {pending ? <Button label="Reintentar envío" onPress={onRetry} style={styles.requestAction} /> : null}
+      </View>
+    </Card>
   );
 }
 
@@ -97,7 +159,7 @@ function SosCircle() {
         onPress={() => router.push('/sos/confirmar')}
         accessibilityRole="button"
         accessibilityLabel="SOS, solicitar ayuda"
-        accessibilityHint="Abre la confirmación de la simulación de emergencia"
+        accessibilityHint="Abre la confirmación de la solicitud de ayuda"
         style={({ pressed }) => [styles.sosCircle, pressed && styles.pressed]}
       >
         <Txt variant="display" style={styles.sosLabel}>
@@ -121,7 +183,7 @@ function SosBlock() {
       onPress={() => router.push('/sos/confirmar')}
       accessibilityRole="button"
       accessibilityLabel="SOS, solicitar ayuda"
-      accessibilityHint="Abre la confirmación de la simulación de emergencia"
+      accessibilityHint="Abre la confirmación de la solicitud de ayuda"
       style={({ pressed }) => [styles.sosBlock, pressed && styles.pressed]}
     >
       <Txt variant="display" style={styles.sosBlockLabel}>
@@ -135,6 +197,12 @@ const styles = StyleSheet.create({
   plainHeader: { marginTop: space.md },
   title: { marginTop: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: 12 },
+  requestCard: { marginTop: space.md },
+  requestHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  requestTitle: { flex: 1 },
+  requestLine: { marginTop: 6 },
+  requestActions: { flexDirection: 'row', gap: space.sm, marginTop: 12 },
+  requestAction: { flex: 1 },
   sosWrapper: { alignItems: 'center', marginTop: space.lg },
   sosCircle: {
     width: 172,

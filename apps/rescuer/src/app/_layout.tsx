@@ -1,31 +1,41 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { color } from '@/constants/theme';
-import { DemoProvider } from '@/context/demo-context';
-import { useDemo } from '@/hooks/use-demo';
+import { AppStateProvider } from '@/context/app-state';
+import { useAppState } from '@/hooks/use-app-state';
 
 /** Root of the rescuer app: providers plus the root stack navigator. */
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <DemoProvider>
+      <AppStateProvider>
         <StatusBar style="light" />
         <RootStack />
-      </DemoProvider>
+      </AppStateProvider>
     </SafeAreaProvider>
   );
 }
 
 /**
- * The sign-in screen (R01) is only reachable while signed out, and the rest of the
- * app only while signed in. This is a navigation guard for the demo session; it is
- * not real authentication.
+ * The sign-in screen (R01) is only reachable without a session, and the rest of the
+ * app only with one. The real check happens on the server: every request carries the
+ * session token, and an expired or disabled account is sent back here.
  */
 function RootStack() {
-  const { signedIn } = useDemo();
+  const { session } = useAppState();
 
+  if (session === 'restaurando') {
+    return (
+      <View style={styles.restoring} accessibilityLabel="Restaurando la sesión">
+        <ActivityIndicator color={color.textOnDark} />
+      </View>
+    );
+  }
+
+  const signedIn = session === 'activa';
   return (
     <Stack
       screenOptions={{
@@ -49,3 +59,7 @@ function RootStack() {
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  restoring: { flex: 1, backgroundColor: color.headerNavy, alignItems: 'center', justifyContent: 'center' },
+});

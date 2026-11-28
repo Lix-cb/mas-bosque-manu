@@ -9,7 +9,8 @@ import { color, radius, screenPadding, space } from '@/constants/theme';
 
 /**
  * Navy operations header used in R01–R09: brand, bell, profile, screen title and
- * the DEMO pill (which is part of the original design).
+ * the pill from the original design, which now reads PRUEBA: incidents are test
+ * requests inside the project's own system.
  * Set `showActions={false}` before sign-in: the bell and profile icons stay visible
  * but are decorative, since the profile screen needs a session.
  */
@@ -29,17 +30,17 @@ export function OperationHeader({ title, showActions = true }: { title: string; 
             CENTRAL DE RESCATE
           </Txt>
         </View>
-        <HeaderAction icon="bell" label="Notificaciones de demostración" enabled={showActions} />
-        <HeaderAction icon="user" label="Perfil del rescatista" enabled={showActions} />
+        <HeaderAction icon="bell" label="Alertas activas" target="/(tabs)/alertas" enabled={showActions} />
+        <HeaderAction icon="user" label="Perfil del rescatista" target="/(tabs)/perfil" enabled={showActions} />
       </View>
 
       <View style={styles.headerBottom}>
         <Txt variant="display" style={styles.headerTitle} numberOfLines={1}>
           {title}
         </Txt>
-        <View style={styles.demoPill}>
-          <Txt variant="overline" style={styles.demoPillText}>
-            DEMO
+        <View style={styles.testPill}>
+          <Txt variant="overline" style={styles.testPillText}>
+            PRUEBA
           </Txt>
         </View>
       </View>
@@ -47,14 +48,16 @@ export function OperationHeader({ title, showActions = true }: { title: string; 
   );
 }
 
-/** Header icon that opens the Perfil tab, or a plain icon when `enabled` is false. */
+/** Header icon that opens a tab, or a plain icon when `enabled` is false. */
 function HeaderAction({
   icon,
   label,
+  target,
   enabled,
 }: {
   icon: 'bell' | 'user';
   label: string;
+  target: '/(tabs)/alertas' | '/(tabs)/perfil';
   enabled: boolean;
 }) {
   const glyph = <Feather name={icon} size={20} color={color.textOnDark} />;
@@ -71,7 +74,7 @@ function HeaderAction({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={() => router.push('/(tabs)/perfil')}
+      onPress={() => router.push(target)}
       hitSlop={8}
       style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}
     >
@@ -153,7 +156,7 @@ const styles = StyleSheet.create({
   },
   headerBottom: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
   headerTitle: { flex: 1, color: color.textOnDark },
-  demoPill: {
+  testPill: {
     backgroundColor: color.headerCard,
     borderRadius: radius.sm,
     paddingVertical: 6,
@@ -161,6 +164,6 @@ const styles = StyleSheet.create({
     minHeight: 28,
     justifyContent: 'center',
   },
-  demoPillText: { color: color.textOnDark },
+  testPillText: { color: color.textOnDark },
   pressed: { opacity: 0.7 },
 });

@@ -4,20 +4,20 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
-import type { StagePresentation } from '@/data/alert-stages';
+import type { ReportView } from '@/data/report-presentation';
 import { color, iconSize, space } from '@/constants/theme';
 
 /**
- * The three fixed rows of V08: preparation, transmission and reception.
- * A green check means the step finished in the simulation; the amber arc means it
- * is still pending. Neither one implies that real help is on the way.
+ * The three rows of V08. A green check means the fact is confirmed (saved on the
+ * phone, folio from the server, accepted by a rescuer); the amber arc means it is
+ * not confirmed yet.
  */
-export function CycleList({ cycle }: { cycle: StagePresentation['cycle'] }) {
+export function CycleList({ cycle }: { cycle: ReportView['cycle'] }) {
   return (
     <Card>
-      <CycleRow title="Preparación" {...cycle.preparation} />
-      <CycleRow title="Transmisión" {...cycle.transmission} />
-      <CycleRow title="Recepción" {...cycle.reception} last />
+      <CycleRow title="Guardada en este dispositivo" {...cycle.device} />
+      <CycleRow title="Recibida por el servidor" {...cycle.server} />
+      <CycleRow title="Aceptada por un rescatista" {...cycle.rescuer} last />
     </Card>
   );
 }
@@ -36,7 +36,7 @@ function CycleRow({
   return (
     <View
       style={[styles.row, last && styles.rowLast]}
-      accessibilityLabel={`${title}. ${state === 'done' ? 'Completada en la simulación' : 'Pendiente'}. ${detail}`}
+      accessibilityLabel={`${title}. ${state === 'done' ? 'Confirmado' : 'Pendiente'}. ${detail}`}
     >
       {state === 'done' ? (
         <Feather name="check-circle" size={iconSize.md} color={color.primary} />
@@ -51,7 +51,7 @@ function CycleRow({
   );
 }
 
-/** Open arc used as the "in progress" glyph. */
+/** Open arc used as the "not confirmed yet" glyph. */
 function PendingSpiral() {
   return (
     <Svg width={iconSize.md} height={iconSize.md} viewBox="0 0 24 24">

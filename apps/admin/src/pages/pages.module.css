@@ -270,3 +270,61 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Forms */
+.fieldError {
+  color: var(--danger);
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.rangeValue {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+/* Incident history */
+.timeline {
+  list-style: none;
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-md);
+}
+
+.timelineItem {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: baseline;
+}
+
+.timelineTime {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.timelineTitle {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.timelineDetail {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+@media (max-width: 720px) {
+  .fieldRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

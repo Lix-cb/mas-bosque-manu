@@ -1,9 +1,19 @@
-import type { DemoGeoPoint } from '../types/models';
 import styles from './schematic-map.module.css';
 
+/** A marker on the plan. x and y go from 0 to 1 and are not geographic coordinates. */
+export type MapPoint = {
+  id: string;
+  name: string;
+  detail: string;
+  x: number;
+  y: number;
+  muted?: boolean;
+};
+
 /**
- * Schematic map for A05. No map SDK and no projected coordinates: just shapes that
- * follow the mockup, with the "Datos ilustrativos" label drawn on the canvas.
+ * Schematic plan for A05. No map SDK and no projected coordinates: shapes that follow
+ * the mockup, markers at the plan positions stored in the database, and the
+ * "Plano esquemático" label drawn on the canvas.
  */
 export function SchematicMap({
   points,
@@ -11,9 +21,9 @@ export function SchematicMap({
   onSelect,
   layerLabel,
 }: {
-  points: DemoGeoPoint[];
+  points: MapPoint[];
   selectedId: string | null;
-  onSelect: (point: DemoGeoPoint) => void;
+  onSelect: (point: MapPoint) => void;
   layerLabel: string;
 }) {
   return (
@@ -66,7 +76,7 @@ export function SchematicMap({
           key={point.id}
           type="button"
           className={`${styles.pin} ${selectedId === point.id ? styles.pinSelected : ''}`}
-          style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
+          style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%`, opacity: point.muted ? 0.5 : 1 }}
           onClick={() => onSelect(point)}
           aria-pressed={selectedId === point.id}
           aria-label={`${point.name}. ${point.detail}`}
@@ -76,7 +86,7 @@ export function SchematicMap({
         </button>
       ))}
 
-      <span className={styles.disclaimer}>Datos ilustrativos</span>
+      <span className={styles.disclaimer}>Plano esquemático · no es cartografía</span>
     </div>
   );
 }

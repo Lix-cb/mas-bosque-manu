@@ -13,7 +13,9 @@ import {
 import { useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
-import { useDemo } from '../hooks/use-demo';
+import { useApi } from '../hooks/use-api';
+import { useSession } from '../hooks/use-session';
+import type { Incident, StaffMember } from '../types/models';
 import { Toast } from './ui';
 import styles from './layout.module.css';
 
@@ -35,9 +37,15 @@ const NAV = [
 export function AdminShell() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { incidents, teams, lastSaveLabel, clearSaveLabel } = useDemo();
+  const { profile, toast, clearToast } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const needle = normalize(query);
+  // Incidents are searched on the server; the staff list is small and loaded once.
+  const incidentSearch = useApi<{ items: Incident[] }>(
+    needle.length >= 2 ? `/incidents?q=${encodeURIComponent(query.trim())}&order=recientes&limit=6` : null,
+  );
+  const staff = useApi<{ items: StaffMember[] }>('/admin/staff');
 
   // Close the drawer and clear the search when the route changes. Adjusting state
   // during render avoids the extra render pass a useEffect would cause.
@@ -49,30 +57,30 @@ export function AdminShell() {
   }
 
   const results = useMemo(() => {
-    const needle = normalize(query);
     if (needle.length < 2) return [];
-    const incidentHits = incidents
-      .filter((incident) =>
-        [incident.id, incident.title, incident.zone, incident.category].some((field) =>
-          normalize(field).includes(needle),
-        ),
-      )
-      .map((incident) => ({
-        key: incident.id,
-        label: `${incident.id} · ${incident.title}`,
-        meta: `Incidente · ${incident.zone}`,
-        to: `/incidentes/${incident.id}`,
-      }));
-    const teamHits = teams
-      .filter((team) => normalize(team.name).includes(needle))
-      .map((team) => ({
-        key: team.id,
-        label: team.name,
-        meta: 'Rescatistas',
+    const incidentHits = (incidentSearch.data?.items ?? []).map((incident) => ({
+      key: incident.folio,
+      label: `${incident.folio} · ${incident.title}`,
+      meta: `Incidente · ${incident.zoneLabel}`,
+      to: `/incidentes/${incident.folio}`,
+    }));
+    const staffHits = (staff.data?.items ?? [])
+      .filter((member) => [member.displayName, member.email, member.teamName ?? ''].some((field) => normalize(field).includes(needle)))
+      .map((member) => ({
+        key: String(member.id),
+        label: member.displayName,
+        meta: `Personal · ${member.teamName ?? 'Sin equipo'}`,
         to: '/rescatistas',
       }));
-    return [...incidentHits, ...teamHits].slice(0, 6);
-  }, [incidents, query, teams]);
+    return [...incidentHits, ...staffHits].slice(0, 8);
+  }, [incidentSearch.data, needle, staff.data]);
+
+  const initials = (profile?.displayName ?? 'AD')
+    .split(/\s+/)
+    .map((word) => word[0])
+    .join('')
+    .slice(0, 2)
+    .toLocaleUpperCase('es-MX');
 
   return (
     <div className={styles.shell}>
@@ -108,9 +116,9 @@ export function AdminShell() {
         <div className={styles.envBadge}>
           <div className={styles.envTitle}>
             <span className={styles.envDot} aria-hidden />
-            Entorno conceptual
+            Prueba local
           </div>
-          <div className={styles.envDetail}>Datos de demostración</div>
+          <div className={styles.envDetail}>Datos del servidor del parque</div>
         </div>
       </aside>
 
@@ -146,8 +154,8 @@ export function AdminShell() {
           <button
             type="button"
             className={styles.iconButton}
-            onClick={() => navigate('/configuracion')}
-            aria-label="Notificaciones de demostración"
+            onClick={() => navigate('/incidentes')}
+            aria-label="Ver incidentes"
           >
             <Bell size={19} />
           </button>
@@ -155,16 +163,17 @@ export function AdminShell() {
             type="button"
             className={styles.avatar}
             onClick={() => navigate('/configuracion')}
-            aria-label="Cuenta de administración de demostración"
+            aria-label={`Cuenta: ${profile?.displayName ?? 'administración'}`}
+            title={profile?.email}
           >
-            AD
+            {initials}
           </button>
 
           {query.trim().length >= 2 ? (
             <div className={styles.searchResults} role="listbox" aria-label="Resultados de búsqueda">
               {results.length === 0 ? (
                 <p className={styles.searchEmpty}>
-                  Sin coincidencias en los datos de demostración.
+                  {incidentSearch.loading ? 'Buscando…' : 'Sin coincidencias.'}
                 </p>
               ) : (
                 results.map((result) => (
@@ -190,7 +199,7 @@ export function AdminShell() {
         </main>
       </div>
 
-      {lastSaveLabel ? <Toast message={lastSaveLabel} onClose={clearSaveLabel} /> : null}
+      {toast ? <Toast message={toast} onClose={clearToast} /> : null}
     </div>
   );
 }

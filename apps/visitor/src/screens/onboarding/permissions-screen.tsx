@@ -1,84 +1,108 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/buttons';
 import { Badge, Notice } from '@/components/feedback';
 import { Screen, TopBar } from '@/components/layout';
 import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
-import { useDemo } from '@/hooks/use-demo';
-import type { PermissionState } from '@/types/models';
+import { formatDate } from '@/data/report-presentation';
+import { useAppState } from '@/hooks/use-app-state';
 import { color, iconSize, space } from '@/constants/theme';
+
+type BadgeView = { label: string; tone: 'success' | 'warning' | 'neutral' };
 
 /**
  * V02 · Permissions, and V02-a · Location denied.
- * No real OS permission is requested: "Conceder permisos" only updates the local
- * demo state.
+ * "Conceder permisos" asks Android for foreground location. If the visitor denied
+ * it for good, the button opens the system settings instead.
  */
 export default function PermissionsScreen() {
-  const { environment, setPermission, patchEnvironment } = useDemo();
-  const { permissions, mapPackage } = environment;
-  const denied = permissions.location === 'denied';
+  const { locationStatus, requestLocation, packStatus, stored, completeOnboarding } = useAppState();
+  const permission = locationStatus?.permission ?? 'sin_preguntar';
+  const denied = permission === 'denegado';
+  const blocked = denied && locationStatus?.canAskAgain === false;
+  const gpsOff = permission === 'concedido' && locationStatus?.servicesEnabled === false;
 
-  const grant = () => {
-    if (denied) {
-      // A denied permission keeps the user on V02-a.
-      setPermission('location', 'denied');
+  const grant = async () => {
+    if (blocked) {
+      await Linking.openSettings();
       return;
     }
-    setPermission('location', 'granted');
-    setPermission('notifications', 'granted');
-    patchEnvironment({ gps: 'available' });
+    await requestLocation();
   };
 
-  const onContinue = () => {
-    const ready = permissions.location === 'granted' && mapPackage === 'saved';
-    router.push(ready ? '/(tabs)/inicio' : '/preparacion');
+  const onContinue = async () => {
+    if (permission === 'concedido' && packStatus === 'guardado') {
+      await completeOnboarding();
+      router.replace('/(tabs)/inicio');
+      return;
+    }
+    router.push('/preparacion');
   };
+
+  const locationBadge: BadgeView =
+    permission === 'concedido'
+      ? gpsOff
+        ? { label: 'GPS apagado', tone: 'warning' }
+        : { label: 'Permitida', tone: 'success' }
+      : denied
+        ? { label: 'No permitido', tone: 'warning' }
+        : { label: 'Pendiente', tone: 'warning' };
 
   return (
     <Screen>
       <TopBar title="Prepara tu visita" backTo="/" />
 
-      {denied ? <DeniedBody /> : <DefaultBody />}
+      {denied ? <DeniedBody blocked={blocked} /> : <DefaultBody />}
 
       <View style={styles.permissions}>
         <PermissionCard
           icon="map-pin"
           title="Ubicación"
-          description="Para obtener tu posición y precisión GPS."
-          state={permissions.location}
+          description="Para adjuntar tu posición y su precisión a una solicitud de ayuda. Solo mientras usas la app."
+          badge={locationBadge}
         />
         <PermissionCard
           icon="bluetooth"
           title="Bluetooth"
-          description="Si la tecnología de comunicación lo requiere · Por definir"
-          state={permissions.bluetooth}
+          description="No se usa en esta versión. Se pedirá solo si el canal de comunicación lo requiere."
+          badge={{ label: 'No se usa', tone: 'neutral' }}
         />
         <PermissionCard
           icon="bell"
           title="Notificaciones"
-          description="Para mostrar actualizaciones cuando estén disponibles."
-          state={permissions.notifications}
+          description="No se usan en esta versión: el estado de tu solicitud se consulta dentro de la app."
+          badge={{ label: 'No se usan', tone: 'neutral' }}
         />
       </View>
 
-      {denied ? (
-        <Badge label="Mapa sin descargar" tone="warning" style={styles.mapBadge} />
-      ) : (
+      {gpsOff ? (
+        <Notice tone="warning" style={styles.mapBadge}>
+          La ubicación del teléfono está apagada. Actívala en los ajustes rápidos para adjuntar tu posición.
+        </Notice>
+      ) : null}
+
+      {packStatus === 'guardado' ? (
         <View style={styles.mapRow}>
           <Feather name="check" size={16} color={color.primary} />
           <Txt variant="support" tone="successText">
-            {mapPackage === 'saved'
-              ? 'Mapa local descargado · Muestra v0.1'
-              : 'Mapa local pendiente de descarga'}
+            Contenido sin conexión guardado · {formatDate(stored?.downloadedAt)}
           </Txt>
         </View>
+      ) : (
+        <Badge label="Contenido sin conexión sin descargar" tone="warning" style={styles.mapBadge} />
       )}
 
-      <Button label="Conceder permisos" onPress={grant} style={styles.primaryAction} />
-      <Button label="Continuar" kind="secondary" onPress={onContinue} style={styles.secondaryAction} />
+      <Button
+        label={blocked ? 'Abrir ajustes del teléfono' : 'Conceder permisos'}
+        onPress={() => void grant()}
+        disabled={permission === 'concedido'}
+        disabledHint={permission === 'concedido' ? 'El permiso de ubicación ya está concedido.' : undefined}
+        style={styles.primaryAction}
+      />
+      <Button label="Continuar" kind="secondary" onPress={() => void onContinue()} style={styles.secondaryAction} />
     </Screen>
   );
 }
@@ -95,37 +119,30 @@ function DefaultBody() {
 }
 
 /** V02-a. */
-function DeniedBody() {
+function DeniedBody({ blocked }: { blocked: boolean }) {
   return (
     <>
       <Txt variant="display">Ubicación no permitida</Txt>
       <Notice tone="warning" style={styles.deniedNotice}>
-        Puedes continuar y acceder al SOS. No podremos obtener tu posición mientras el
-        permiso esté denegado.
+        {blocked
+          ? 'Android ya no mostrará la ventana de permiso. Puedes activarlo en los ajustes del teléfono. Mientras tanto puedes usar el SOS sin tu posición.'
+          : 'Puedes continuar y acceder al SOS. No podremos obtener tu posición mientras el permiso esté denegado.'}
       </Notice>
     </>
   );
 }
 
-const stateLabel: Record<PermissionState, { label: string; tone: 'success' | 'warning' | 'neutral' }> = {
-  granted: { label: 'Permitida', tone: 'success' },
-  denied: { label: 'No permitido', tone: 'warning' },
-  pending: { label: 'Pendiente', tone: 'warning' },
-  undefined: { label: 'Por definir', tone: 'neutral' },
-};
-
 function PermissionCard({
   icon,
   title,
   description,
-  state,
+  badge,
 }: {
   icon: React.ComponentProps<typeof Feather>['name'];
   title: string;
   description: string;
-  state: PermissionState;
+  badge: BadgeView;
 }) {
-  const badge = stateLabel[state];
   return (
     <Card>
       <View style={styles.permissionHeader}>

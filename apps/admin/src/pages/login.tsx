@@ -6,22 +6,38 @@ import {
   Button,
   Notice,
 } from '../components/ui';
-import { useDemo } from '../hooks/use-demo';
+import { useSession } from '../hooks/use-session';
+import { apiBaseUrl } from '../services/api';
 import styles from './login.module.css';
 
 /**
- * A01 · Admin sign in. There is no real authentication: any input opens the demo
- * session, and nothing is stored or sent. Goes to A02.
+ * A01 · Admin sign in. The API checks the credentials and only administrator
+ * accounts get a session. Goes to A02.
  */
 export function LoginPage() {
   const navigate = useNavigate();
-  const { signIn } = useDemo();
-  const [email, setEmail] = useState('admin@organizacion.mx');
-  const [password, setPassword] = useState('demostracion');
+  const { signIn, message } = useSession();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const enter = () => {
-    signIn();
-    navigate('/panel');
+  const enter = async () => {
+    if (!email.trim() || !password) {
+      setError('Escribe tu correo y tu contraseña.');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await signIn(email, password);
+      setPassword('');
+      navigate('/panel');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'No se pudo iniciar sesión.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -36,7 +52,7 @@ export function LoginPage() {
 
         <div className={styles.restricted}>
           <Lock size={18} aria-hidden />
-          <span className={styles.restrictedLabel}>ACCESO RESTRINGIDO · DEMO</span>
+          <span className={styles.restrictedLabel}>ACCESO RESTRINGIDO · PRUEBA LOCAL</span>
         </div>
       </section>
 
@@ -44,7 +60,7 @@ export function LoginPage() {
         className={styles.formCard}
         onSubmit={(event) => {
           event.preventDefault();
-          enter();
+          void enter();
         }}
       >
         <h2 className={styles.formTitle}>Iniciar sesión</h2>
@@ -61,7 +77,8 @@ export function LoginPage() {
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              autoComplete="off"
+              autoComplete="username"
+              placeholder="admin@bosque.test"
             />
           </div>
 
@@ -75,25 +92,26 @@ export function LoginPage() {
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              autoComplete="off"
+              autoComplete="current-password"
             />
           </div>
         </div>
 
         <div className={styles.submit}>
-          <Button type="submit" icon={<Plus size={18} aria-hidden />}>
-            Entrar al panel
+          <Button type="submit" icon={<Plus size={18} aria-hidden />} disabled={submitting}>
+            {submitting ? 'Verificando…' : 'Entrar al panel'}
           </Button>
         </div>
 
         <p className={styles.help}>¿Problemas de acceso? Contacta al administrador.</p>
 
-        <div className={styles.demoNote}>
-          <Notice tone="warning">
-            Acceso de demostración. No se validan credenciales ni se guarda ninguna
-            contraseña; cualquier valor entra al panel.
-          </Notice>
-        </div>
+        {error || message ? (
+          <div className={styles.demoNote}>
+            <Notice tone="danger">{error ?? message ?? ''}</Notice>
+          </div>
+        ) : null}
+
+        <p className={styles.help}>Servidor: {apiBaseUrl()}</p>
       </form>
     </div>
   );

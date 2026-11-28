@@ -11,6 +11,9 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "mx.masbosquemanu.rescatista",
+      "versionCode": 1,
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#EAF2FF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -32,7 +35,9 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "./plugins/with-cleartext-http.js",
+      "./plugins/with-offline-basemap.js"
     ],
     "experiments": {
       "typedRoutes": true,

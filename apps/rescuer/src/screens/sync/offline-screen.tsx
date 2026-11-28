@@ -1,36 +1,57 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { OperationScreen } from '@/components/shell';
-import { Button, Card, IconRow, Txt } from '@/components/ui';
-import { useDemo } from '@/hooks/use-demo';
+import { Button, Card, IconRow, Notice, Txt } from '@/components/ui';
+import { formatTime } from '@/constants/format';
 import { STATUS_LABEL } from '@/constants/incident-status';
+import { useAppState } from '@/hooks/use-app-state';
+import type { PendingAction } from '@/types/models';
 import { color, space } from '@/constants/theme';
 
 /**
- * R08 · Offline. Pending changes are listed as unconfirmed. Retrying only applies
- * them when the simulated network is back; it never fakes an acknowledgement.
+ * R08 · Offline. Changes the server did not confirm are listed here and kept on the
+ * phone. Retrying sends each one with its original id, so the server can never
+ * record the same change twice. They are also retried automatically when the
+ * server comes back into reach while the app is open.
  */
 export default function OfflineScreen() {
-  const { pending, sync, setSync, retrySync } = useDemo();
-  const showPending = pending.length > 0;
-  const lastIncidentId = pending[pending.length - 1]?.incidentId;
+  const { pending, retryPending, discardPending, health } = useAppState();
+  const [retrying, setRetrying] = useState(false);
+  const [result, setResult] = useState<{ tone: 'success' | 'warning' | 'danger'; text: string } | null>(null);
+  const lastFolio = pending[pending.length - 1]?.folio;
 
-  const retry = () => {
-    const applied = retrySync();
-    if (applied) router.replace('/(tabs)/alertas');
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      const outcome = await retryPending();
+      if (outcome.stillPending === 0 && outcome.rejected.length === 0) {
+        setResult({ tone: 'success', text: `El servidor confirmó ${outcome.confirmed} ${outcome.confirmed === 1 ? 'cambio' : 'cambios'}.` });
+        router.replace('/(tabs)/alertas');
+        return;
+      }
+      const parts = [
+        outcome.confirmed > 0 ? `${outcome.confirmed} confirmados` : null,
+        outcome.rejected.length > 0 ? `rechazados: ${outcome.rejected.join('; ')}` : null,
+        outcome.stillPending > 0 ? `${outcome.stillPending} siguen sin confirmar` : null,
+      ].filter(Boolean);
+      setResult({ tone: outcome.rejected.length > 0 ? 'danger' : 'warning', text: parts.join(' · ') });
+    } finally {
+      setRetrying(false);
+    }
   };
 
   return (
     <OperationScreen title="Sin conexión">
-      <Card tone="danger">
+      <Card tone={pending.length > 0 ? 'danger' : 'soft'}>
         <StruckWifi />
-        <Txt variant="title" tone="danger" style={styles.title}>
-          Sin conexión al servidor
+        <Txt variant="title" tone={pending.length > 0 ? 'danger' : 'textPrimary'} style={styles.title}>
+          {health?.state === 'disponible' ? 'Servidor disponible' : 'Sin conexión al servidor'}
         </Txt>
         <Txt variant="body" style={styles.body}>
-          La central NO ha confirmado estos cambios.
+          {pending.length > 0 ? 'La central NO ha confirmado estos cambios.' : 'No hay cambios pendientes en este teléfono.'}
         </Txt>
       </Card>
 
@@ -45,40 +66,36 @@ export default function OfflineScreen() {
         </Txt>
       </Card>
 
-      {showPending ? (
+      {pending.length > 0 ? (
         <Card style={styles.list}>
           <Txt variant="bodyStrong" tone="textPrimary">
             Cambios en espera
           </Txt>
-          {pending.map((change) => (
-            <Txt key={change.id} variant="support" style={styles.listItem}>
-              {change.incidentId} → {STATUS_LABEL[change.status]} · {change.createdAt}
-            </Txt>
+          {pending.map((action) => (
+            <PendingRow key={action.actionId} action={action} onDiscard={() => void discardPending(action.actionId)} />
           ))}
         </Card>
       ) : null}
 
+      {result ? (
+        <Notice tone={result.tone} style={styles.list}>
+          {result.text}
+        </Notice>
+      ) : null}
+
       <Button
-        label="Reintentar conexión"
-        onPress={retry}
+        label={retrying ? 'Reintentando…' : 'Reintentar conexión'}
+        onPress={() => void retry()}
+        disabled={retrying || pending.length === 0}
         fullWidth={false}
         style={styles.action}
-        accessibilityHint="Aplica los cambios pendientes sólo si el escenario tiene red simulada"
+        accessibilityHint="Envía de nuevo los cambios pendientes con su identificador original"
       />
       <Button
-        label={sync === 'sin_conexion' ? 'Restablecer la red simulada' : 'Cortar la red simulada'}
-        kind="secondary"
-        fullWidth={false}
-        onPress={() => setSync(sync === 'sin_conexion' ? 'conectado' : 'sin_conexion')}
-        style={styles.actionGap}
-      />
-      <Button
-        label={lastIncidentId ? 'Regresar al incidente' : 'Regresar a las alertas'}
+        label={lastFolio ? 'Regresar al incidente' : 'Regresar a las alertas'}
         kind="ghost"
         fullWidth={false}
-        onPress={() =>
-          router.replace(lastIncidentId ? `/incidente/${lastIncidentId}` : '/(tabs)/alertas')
-        }
+        onPress={() => router.replace(lastFolio ? `/incidente/${lastFolio}` : '/(tabs)/alertas')}
         style={styles.actionGap}
       />
 
@@ -88,6 +105,24 @@ export default function OfflineScreen() {
         </Txt>
       </Card>
     </OperationScreen>
+  );
+}
+
+function PendingRow({ action, onDiscard }: { action: PendingAction; onDiscard: () => void }) {
+  const label = action.kind === 'accept' ? 'Aceptar incidente' : action.toStatus ? STATUS_LABEL[action.toStatus] : 'Cambio';
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowText}>
+        <Txt variant="support" tone="textPrimary">
+          {action.folio} → {label} · {formatTime(action.createdAt)}
+        </Txt>
+        <Txt variant="caption">
+          {action.attempts} {action.attempts === 1 ? 'intento' : 'intentos'}
+          {action.lastError ? ` · ${action.lastError}` : ''}
+        </Txt>
+      </View>
+      <Button label="Descartar" kind="ghost" fullWidth={false} onPress={onDiscard} />
+    </View>
   );
 }
 
@@ -110,7 +145,8 @@ const styles = StyleSheet.create({
   pending: { marginTop: space.md },
   pendingWarning: { marginTop: 6 },
   list: { marginTop: space.md },
-  listItem: { marginTop: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  rowText: { flex: 1 },
   action: { marginTop: space.md },
   actionGap: { marginTop: 8 },
   footer: { marginTop: space.md },

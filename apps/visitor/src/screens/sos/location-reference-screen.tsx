@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -11,47 +11,48 @@ import { Segmented } from '@/components/segmented';
 import { REFERENCE_CATEGORIES, isReferenceCategory } from '@/constants/reference-categories';
 import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
-import { useDemo } from '@/hooks/use-demo';
-import { references } from '@/data/fixtures';
+import { useAppState } from '@/hooks/use-app-state';
 import type { ReferenceCategory } from '@/types/models';
 import { color, space } from '@/constants/theme';
 
 /**
  * V07 · Location unavailable, and V07-a · No saved references.
- * Picking a place only attaches a manual label; it never creates GPS coordinates.
+ * The list comes from the content saved on the phone. Picking a place only attaches
+ * a manual label; it never creates GPS coordinates.
  */
 export default function LocationReferenceScreen() {
   const params = useLocalSearchParams<{ category?: string }>();
-  const { environment, draft, patchDraft } = useDemo();
+  const { catalog, draft, patchDraft, fix, startFix } = useAppState();
   const [category, setCategory] = useState<ReferenceCategory>(
     isReferenceCategory(params.category) ? params.category : 'rutas',
   );
-  const [picked, setPicked] = useState<string | null>(draft.referenceId);
-  const [gpsRetryFailed, setGpsRetryFailed] = useState(false);
+  const [picked, setPicked] = useState<string | null>(draft.referenceKey);
+  const [retrying, setRetrying] = useState(false);
 
-  const options = useMemo(
-    () => (environment.referencesAvailable ? references.filter((r) => r.category === category) : []),
-    [category, environment.referencesAvailable],
-  );
+  const options = useMemo(() => catalog.filter((entry) => entry.category === category), [catalog, category]);
+  const hasCatalog = catalog.length > 0;
+
+  // After "Reintentar GPS": go back as soon as a position arrives.
+  useEffect(() => {
+    if (retrying && fix.status === 'listo') router.back();
+  }, [fix.status, retrying]);
 
   const applyReference = () => {
-    patchDraft({ referenceId: picked, referenceIsManual: true });
+    patchDraft({ referenceKey: picked, referenceIsManual: true });
     router.back();
   };
 
   const continueWithout = () => {
-    patchDraft({ referenceId: null, referenceIsManual: false });
+    patchDraft({ referenceKey: null, referenceIsManual: false });
     router.back();
   };
 
-  // Goes back to V06 only if the GPS scenario is "available"; otherwise stays here.
   const retryGps = () => {
-    if (environment.gps === 'available') {
-      router.back();
-      return;
-    }
-    setGpsRetryFailed(true);
+    setRetrying(true);
+    startFix();
   };
+
+  const gpsStillFailing = retrying && fix.status === 'fallo';
 
   return (
     <Screen>
@@ -70,22 +71,17 @@ export default function LocationReferenceScreen() {
         </Txt>
       ) : null}
 
-      <Segmented
-        options={REFERENCE_CATEGORIES}
-        value={category}
-        onChange={setCategory}
-        style={styles.segmented}
-      />
+      <Segmented options={REFERENCE_CATEGORIES} value={category} onChange={setCategory} style={styles.segmented} />
 
       {options.length > 0 ? (
         <View style={styles.options}>
           {options.map((option) => (
             <RadioRow
-              key={option.id}
+              key={option.key}
               label={option.name}
               detail={option.detail}
-              selected={picked === option.id}
-              onPress={() => setPicked(option.id)}
+              selected={picked === option.key}
+              onPress={() => setPicked(option.key)}
             />
           ))}
         </View>
@@ -93,11 +89,12 @@ export default function LocationReferenceScreen() {
         <Card style={styles.empty}>
           <EmptyHill />
           <Txt variant="subtitle" style={styles.emptyTitle}>
-            Sin referencias guardadas
+            {hasCatalog ? 'Sin referencias en esta categoría' : 'Sin referencias guardadas'}
           </Txt>
           <Txt variant="support" style={styles.emptyBody}>
-            No hay un catálogo local disponible. No necesitas una referencia para intentar
-            enviar SOS.
+            {hasCatalog
+              ? 'Prueba otra categoría. No necesitas una referencia para enviar SOS.'
+              : 'Este teléfono no tiene el contenido sin conexión. No necesitas una referencia para intentar enviar SOS.'}
           </Txt>
         </Card>
       )}
@@ -111,22 +108,32 @@ export default function LocationReferenceScreen() {
             disabledHint={!picked ? 'Selecciona una referencia de la lista para usarla.' : undefined}
             style={styles.action}
           />
-          <Button label="Reintentar GPS" kind="secondary" onPress={retryGps} style={styles.actionGap} />
+          <Button
+            label={retrying && fix.status === 'buscando' ? 'Buscando GPS…' : 'Reintentar GPS'}
+            kind="secondary"
+            onPress={retryGps}
+            style={styles.actionGap}
+          />
           <Button label="Continuar sin referencia" kind="ghost" onPress={continueWithout} style={styles.actionGap} />
         </>
       ) : (
         <>
           <Button label="Continuar sin referencia" onPress={continueWithout} style={styles.action} />
-          <Button label="Reintentar GPS" kind="secondary" onPress={retryGps} style={styles.actionGap} />
+          <Button
+            label={retrying && fix.status === 'buscando' ? 'Buscando GPS…' : 'Reintentar GPS'}
+            kind="secondary"
+            onPress={retryGps}
+            style={styles.actionGap}
+          />
           <Txt variant="support" style={styles.footer}>
             Si el GPS vuelve a fallar, permanecerás aquí. No se inventará una ubicación.
           </Txt>
         </>
       )}
 
-      {gpsRetryFailed ? (
+      {gpsStillFailing ? (
         <Notice tone="warning" style={styles.retryNotice}>
-          El GPS sigue sin estar disponible. No se inventará una ubicación.
+          {`El GPS sigue sin posición (${fix.status === 'fallo' ? fix.message : ''}). No se inventará una ubicación.`}
         </Notice>
       ) : null}
     </Screen>

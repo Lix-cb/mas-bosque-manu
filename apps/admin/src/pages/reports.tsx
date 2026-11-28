@@ -1,57 +1,49 @@
 import { CheckCircle2, Clock, Download, TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { IncidentChart } from '../components/incident-chart';
-import {
-  Button,
-  Card,
-  ChipGroup,
-  Notice,
-  PageHead,
-} from '../components/ui';
-import { useDemo } from '../hooks/use-demo';
-import { monthlyIncidents, reportMetrics } from '../data/fixtures';
+import { Button, Card, ChipGroup, Notice, PageHead } from '../components/ui';
+import { tableStyles } from '../components/ui-styles';
+import { formatDateTime } from '../constants/incident-status';
+import { useApi } from '../hooks/use-api';
+import { useSession } from '../hooks/use-session';
+import { apiDownload } from '../services/api';
+import type { Report } from '../types/models';
 import styles from './pages.module.css';
 
-type Range = '30' | '90' | 'anio';
+type Range = Report['range'];
+type Status = Report['status'];
 
-/** A07 · Reports. "Exportar CSV" downloads the sample incidents shown on screen. */
+const RANGE_LABEL: Record<Range, string> = { '30': 'últimos 30 días', '90': 'últimos 90 días', anio: 'año en curso' };
+
+/**
+ * A07 · Reports. Indicators are calculated by the API from the incidents and their
+ * history. "Exportar CSV" downloads exactly the rows of the selected period and
+ * status, generated on the server.
+ */
 export function ReportsPage() {
-  const { visibleIncidents } = useDemo();
+  const { token, notify } = useSession();
   const [range, setRange] = useState<Range>('30');
+  const [status, setStatus] = useState<Status>('todos');
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const { data, error } = useApi<Report>(`/admin/reports?range=${range}&status=${status}`, 30_000);
 
-  const series = useMemo(() => {
-    if (range === '30') return monthlyIncidents.slice(-3);
-    if (range === '90') return monthlyIncidents.slice(-6);
-    return monthlyIncidents;
-  }, [range]);
-
-  const exportCsv = () => {
-    const header = 'id,categoria,estado,prioridad,zona,recibido\n';
-    const rows = visibleIncidents
-      .map((incident) =>
-        [
-          incident.id,
-          incident.category,
-          incident.status,
-          incident.priority,
-          incident.zone,
-          incident.receivedAt,
-        ]
-          .map((field) => `"${String(field).replace(/"/g, '""')}"`)
-          .join(','),
-      )
-      .join('\n');
-
-    const blob = new Blob([`${header}${rows}\n`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'mas-bosque-manu-incidentes-demo.csv';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  const exportCsv = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const filename = await apiDownload(
+        `/admin/reports/incidents.csv?range=${range}&status=${status}`,
+        token,
+        'incidentes.csv',
+      );
+      notify(`Se descargó ${filename}.`);
+    } catch (caught) {
+      setExportError(caught instanceof Error ? caught.message : 'No se pudo generar el archivo.');
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -69,65 +61,84 @@ export function ReportsPage() {
             { value: 'anio', label: 'Año en curso' },
           ]}
           extra={
-            <Button icon={<Download size={18} aria-hidden />} onClick={exportCsv}>
-              Exportar CSV
+            <Button icon={<Download size={18} aria-hidden />} onClick={() => void exportCsv()} disabled={exporting}>
+              {exporting ? 'Generando…' : 'Exportar CSV'}
             </Button>
           }
         />
+        <ChipGroup
+          label="Estado de los incidentes"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: 'todos', label: 'Todos' },
+            { value: 'abiertos', label: 'Abiertos' },
+            { value: 'cerrados', label: 'Cerrados' },
+          ]}
+        />
       </div>
 
+      {error ? <Notice tone="warning">{error.message}</Notice> : null}
+      {exportError ? <Notice tone="danger">{exportError}</Notice> : null}
+
       <div className={styles.kpiGrid}>
-        <Metric
-          icon={<TriangleAlert size={18} color="var(--admin)" />}
-          label="Incidentes"
-          value={String(reportMetrics.incidents)}
-          color="var(--admin)"
-        />
+        <Metric icon={<TriangleAlert size={18} color="var(--admin)" />} label="Incidentes" value={data ? String(data.totals.incidents) : '—'} color="var(--admin)" />
         <Metric
           icon={<Clock size={18} color="var(--info)" />}
-          label="Tiempo medio"
-          value={reportMetrics.averageResponse}
+          label="Tiempo medio de aceptación"
+          value={data?.averageAcceptMinutes != null ? `${Math.round(data.averageAcceptMinutes)} min` : '—'}
           color="var(--info)"
         />
-        <Metric
-          icon={<CheckCircle2 size={18} color="var(--success)" />}
-          label="Cerrados"
-          value={String(reportMetrics.closed)}
-          color="var(--success)"
-        />
+        <Metric icon={<CheckCircle2 size={18} color="var(--success)" />} label="Cerrados" value={data ? String(data.totals.closed) : '—'} color="var(--success)" />
       </div>
 
       <Card>
-        <IncidentChart data={series} />
+        <IncidentChart data={data?.series ?? []} title={`Incidentes por periodo · ${RANGE_LABEL[range]}`} showDemoTag={false} />
       </Card>
 
+      {data && data.byCategory.length > 0 ? (
+        <Card flush>
+          <div className={tableStyles.wrapper}>
+            <table className={tableStyles.table}>
+              <caption className="sr-only">Incidentes por categoría</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Categoría</th>
+                  <th scope="col">Incidentes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.byCategory.map((row) => (
+                  <tr key={row.category}>
+                    <td>{row.label}</td>
+                    <td>{row.total}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ) : null}
+
       <div className={styles.highlight}>
-        <h2 className={styles.highlightTitle}>Métricas de ejemplo</h2>
+        <h2 className={styles.highlightTitle}>Cómo se calculan</h2>
         <p className={styles.highlightBody}>
-          Los tiempos son ilustrativos; se requieren eventos confirmados para calcular
-          indicadores reales.
+          Periodo del {data ? formatDateTime(data.from) : '—'} al {data ? formatDateTime(data.to) : '—'}. El tiempo de
+          aceptación va de la recepción en el servidor a la aceptación de un rescatista
+          {data?.averageCloseMinutes != null ? `; el cierre promedio tomó ${Math.round(data.averageCloseMinutes)} min` : ''}.
+          {data ? ` Falsas alarmas: ${data.totals.falseAlarms}.` : ''}
         </p>
       </div>
 
       <Notice tone="admin">
-        La exportación genera un CSV real con los registros de demostración que ves en
-        pantalla. No contiene datos de personas ni de incidentes reales.
+        El CSV contiene los incidentes de prueba del periodo y estado seleccionados, con horas en
+        la zona horaria del parque. No incluye coordenadas ni descripciones de los visitantes.
       </Notice>
     </div>
   );
 }
 
-function Metric({
-  icon,
-  label,
-  value,
-  color,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  color: string;
-}) {
+function Metric({ icon, label, value, color }: { icon: React.ReactNode; label: string; value: string; color: string }) {
   return (
     <div className={styles.kpiCard}>
       <div className={styles.kpiHead}>

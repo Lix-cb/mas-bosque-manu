@@ -1,0 +1,19 @@
+.map {
+  width: 100%;
+  border-radius: var(--radius-md, 12px);
+  overflow: hidden;
+  background: #dfe9dc;
+  border: 1px solid var(--border, #e4e9e5);
+  z-index: 0;
+}
+
+/* Pick mode: the cursor shows that clicking places a point. */
+.picking :global(.leaflet-container) {
+  cursor: crosshair;
+}
+
+.notice {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--warning, #92600c);
+}

@@ -12,6 +12,9 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "mx.masbosquemanu.visitante",
+      "versionCode": 1,
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#E7F3EA",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -33,7 +36,17 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Más Bosque Manu usa tu ubicación solo para adjuntarla a una solicitud de ayuda mientras usas la app.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      "./plugins/with-cleartext-http.js",
+      "./plugins/with-offline-basemap.js"
     ],
     "experiments": {
       "typedRoutes": true,

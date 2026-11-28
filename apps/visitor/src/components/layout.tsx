@@ -15,23 +15,23 @@ import { Txt } from '@/components/typography';
 import { color, iconSize, minTouchTarget, radius, screenPadding, space } from '@/constants/theme';
 
 /**
- * Amber "academic prototype" strip shown above every visitor screen.
- * Tapping it opens the demo scenarios menu (`/demo`), so alternative states can be
- * reached without touching the code (see ADR-007 in `docs/DECISIONS.md`).
+ * Amber strip shown above every visitor screen. Requests go to the project's own
+ * server, never to emergency services, and the strip says so. Tapping it opens the
+ * test settings (`/ajustes`): server address, connection check and saved data.
  */
-export function DemoNoticeBar() {
+export function TestModeBar() {
   const pathname = usePathname();
-  if (pathname === '/demo') return null;
+  if (pathname === '/ajustes') return null;
   return (
     <Pressable
-      onPress={() => router.push('/demo')}
+      onPress={() => router.push('/ajustes')}
       accessibilityRole="button"
-      accessibilityLabel="Prototipo académico. No envía alertas reales."
-      accessibilityHint="Abre el menú de escenarios de demostración"
-      style={({ pressed }) => [styles.demoBar, pressed && styles.pressed]}
+      accessibilityLabel="Prueba local. Las solicitudes llegan al servidor del proyecto, no al 911."
+      accessibilityHint="Abre los ajustes de la prueba"
+      style={({ pressed }) => [styles.testBar, pressed && styles.pressed]}
     >
-      <Txt variant="caption" style={styles.demoBarText}>
-        Prototipo académico · No envía alertas reales
+      <Txt variant="caption" style={styles.testBarText}>
+        Prueba local · No contacta al 911
       </Txt>
     </Pressable>
   );
@@ -45,13 +45,17 @@ export function TopBar({
   title,
   backTo,
   showBack = true,
+  onBack,
 }: {
   title: string;
   backTo?: Parameters<typeof router.replace>[0];
   showBack?: boolean;
+  /** Replaces the default "go back" behavior (e.g. return Home after sending an SOS). */
+  onBack?: () => void;
 }) {
   const goBack = () => {
-    if (router.canGoBack()) router.back();
+    if (onBack) onBack();
+    else if (router.canGoBack()) router.back();
     else if (backTo) router.replace(backTo);
   };
 
@@ -91,7 +95,7 @@ export function BrandHeader() {
 }
 
 /**
- * Screen container: safe area, demo strip and vertical scroll.
+ * Screen container: safe area, test-mode strip and vertical scroll.
  * Uses the 24 px side margin from the mobile grid.
  */
 export function Screen({
@@ -128,7 +132,7 @@ export function Screen({
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <DemoNoticeBar />
+      <TestModeBar />
       {body}
       {footer}
     </View>
@@ -161,13 +165,13 @@ export function StatusChip({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: color.background },
-  demoBar: {
+  testBar: {
     backgroundColor: color.warningSurface,
     paddingVertical: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  demoBarText: { color: color.warningText },
+  testBarText: { color: color.warningText },
   pressed: { opacity: 0.75 },
   topBar: {
     flexDirection: 'row',

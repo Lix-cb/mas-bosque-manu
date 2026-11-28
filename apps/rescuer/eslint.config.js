@@ -6,6 +6,6 @@ module.exports = defineConfig([
   expoConfig,
   {
     // Generated output, not source code.
-    ignores: ['dist/*', '.expo/*'],
+    ignores: ['dist/*', 'dist-web/*', '.expo/*', 'src/components/map/leaflet-assets.ts'],
   },
 ]);

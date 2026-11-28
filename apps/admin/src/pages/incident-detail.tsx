@@ -2,73 +2,141 @@ import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import {
-  Button,
-  Card,
-  EmptyState,
-  Field,
-  Modal,
-  Notice,
-  PageHead,
-  Tag,
-} from '../components/ui';
+import { LeafletMap, type MapPin } from '../components/leaflet-map';
+import { Button, Card, EmptyState, Field, Modal, Notice, PageHead, Tag } from '../components/ui';
 import { fieldStyles } from '../components/ui-styles';
-import { STATUS_LABEL, statusTone } from '../constants/incident-status';
-import { useDemo } from '../hooks/use-demo';
-import type { IncidentStatus } from '../types/models';
-
+import {
+  CATEGORY_LABEL,
+  PRIORITY_LABEL,
+  RESOLUTION_LABEL,
+  SOURCE_LABEL,
+  STATUS_LABEL,
+  formatDateTime,
+  formatTime,
+  statusTone,
+} from '../constants/incident-status';
+import { useApi } from '../hooks/use-api';
+import { useSession } from '../hooks/use-session';
+import { newActionId } from '../services/api';
+import type { IncidentDetail, IncidentEvent, IncidentStatus, Resolution, StaffMember } from '../types/models';
 import styles from './pages.module.css';
 
-const STATUS_OPTIONS: IncidentStatus[] = [
-  'nueva',
-  'recibido',
-  'despachado',
-  'en_sitio',
-  'evacuado',
-  'cerrado',
-];
-
 /**
- * A03 · Incident detail (a side panel in the mockup, its own page here).
- * Status changes ask for confirmation, and every change stays in memory.
+ * A03 · Incident detail (a side panel in the mockup, its own page here). Shows the
+ * history recorded by the server, assigns the incident to a rescuer and moves it
+ * through the lifecycle. The server validates every change.
  */
 export function IncidentDetailPage() {
   const { id } = useParams<{ id: string }>();
-  // Remount per incident so the form state starts from that incident's data.
-  return <IncidentDetail key={id} id={id} />;
+  return <IncidentDetailView key={id} folio={id ?? ''} />;
 }
 
-function IncidentDetail({ id }: { id: string | undefined }) {
+function IncidentDetailView({ folio }: { folio: string }) {
   const navigate = useNavigate();
-  const { incidents, teams, updateIncidentStatus, assignIncident } = useDemo();
-  const incident = incidents.find((item) => item.id === id);
-
+  const { request, notify } = useSession();
+  const { data, error, reload } = useApi<{ incident: IncidentDetail }>(`/incidents/${encodeURIComponent(folio)}`, 6_000);
+  const staff = useApi<{ items: StaffMember[] }>('/admin/staff');
+  const geo = useApi<unknown>('/public/geo');
   const [pendingStatus, setPendingStatus] = useState<IncidentStatus | null>(null);
-  const [teamId, setTeamId] = useState<string>(incident?.assignedTeamId ?? '');
+  const [resolution, setResolution] = useState<Resolution | ''>('');
+  const [note, setNote] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const incident = data?.incident;
 
   if (!incident) {
     return (
       <Card>
         <EmptyState
           icon={<ArrowLeft size={34} />}
-          title="Incidente no encontrado"
-          body="Este identificador no existe en los datos de demostración."
+          title={error ? 'Incidente no disponible' : 'Cargando incidente…'}
+          body={error ? error.message : 'Consultando la base de datos.'}
           action={<Button onClick={() => navigate('/incidentes')}>Volver a la tabla</Button>}
         />
       </Card>
     );
   }
 
-  const team = teams.find((item) => item.id === incident.assignedTeamId) ?? null;
+  const rescuers = (staff.data?.items ?? []).filter((member) => member.role === 'rescatista' && member.isActive);
+  const selectedAssignee = assignee || (incident.assignee ? String(incident.assignee.id) : '');
+  const closing = pendingStatus === 'cerrado';
+  const chosenResolution = resolution || incident.closeResolutions[0] || '';
+
+  const run = async (work: () => Promise<{ incident: IncidentDetail; replayed: boolean }>, success: string) => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await work();
+      notify(success);
+      await reload();
+      return true;
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'No se pudo guardar el cambio.');
+      await reload();
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmStatus = async () => {
+    if (!pendingStatus) return;
+    const target = pendingStatus;
+    const ok = await run(
+      () =>
+        request(`/incidents/${incident.folio}/transition`, {
+          body: {
+            toStatus: target,
+            expectedStatus: incident.status,
+            note: note.trim() || null,
+            resolution: target === 'cerrado' ? chosenResolution || null : null,
+            actionId: newActionId(),
+          },
+        }),
+      `${incident.folio} pasó a «${STATUS_LABEL[target]}».`,
+    );
+    if (ok) {
+      setPendingStatus(null);
+      setNote('');
+      setResolution('');
+    }
+  };
+
+  const saveAssignment = async () => {
+    if (!selectedAssignee) return;
+    const member = rescuers.find((item) => String(item.id) === selectedAssignee);
+    await run(
+      () =>
+        request(`/incidents/${incident.folio}/assign`, {
+          body: { staffId: Number(selectedAssignee), actionId: newActionId() },
+        }),
+      `${incident.folio} asignado a ${member?.displayName ?? 'el rescatista'}.`,
+    );
+  };
+
+  const location = incident.location;
+  const reference = incident.reference;
+  const pins: MapPin[] = [
+    ...(location
+      ? [{ id: 'gps', lat: location.latitude, lng: location.longitude, label: 'GPS del visitante', color: '#D93636', size: 10 }]
+      : []),
+    ...(reference && reference.latitude !== null && reference.longitude !== null
+      ? [{ id: 'ref', lat: reference.latitude, lng: reference.longitude, label: `Referencia: ${reference.name}`, color: '#C2410C' }]
+      : []),
+  ];
+  const mapFocus = pins[0] ? { lat: pins[0].lat, lng: pins[0].lng, zoom: 15 } : null;
 
   return (
     <div className={styles.stack}>
       <PageHead
-        title={`${incident.id} · ${incident.title}`}
-        subtitle={`Recibido ${incident.receivedAt} · Información preliminar`}
+        title={`${incident.folio} · ${incident.title}`}
+        subtitle={`Recibido ${formatDateTime(incident.receivedAt)} · ${SOURCE_LABEL[incident.source]}`}
         actions={
           <div className={styles.pageActions}>
             <Tag tone={statusTone[incident.status]}>{STATUS_LABEL[incident.status]}</Tag>
+            {incident.isTest ? <Tag tone="neutral">Prueba local</Tag> : null}
             <Button kind="secondary" icon={<ArrowLeft size={17} aria-hidden />} onClick={() => navigate('/incidentes')}>
               Volver
             </Button>
@@ -76,49 +144,91 @@ function IncidentDetail({ id }: { id: string | undefined }) {
         }
       />
 
+      {error ? <Notice tone="warning">{`Sin conexión con la API: se muestra la última información (${error.message}).`}</Notice> : null}
+      {actionError ? <Notice tone="danger">{actionError}</Notice> : null}
+
       <div className={styles.splitGrid}>
         <Card>
           <h2 className={styles.sectionTitle}>Información del registro</h2>
           <div className={styles.detailList}>
-            <Detail label="Categoría" value={incident.category} />
-            <Detail label="Prioridad" value={capitalize(incident.priority)} />
-            <Detail label="Zona reportada" value={incident.zone} />
-            <Detail label="Hora de recepción" value={incident.receivedAt} />
-            <Detail label="Equipo asignado" value={team ? team.name : 'Sin asignar'} />
+            <Detail label="Categoría" value={CATEGORY_LABEL[incident.category]} />
+            <Detail label="Prioridad" value={PRIORITY_LABEL[incident.priority]} />
+            <Detail
+              label="Zona reportada"
+              value={incident.reference?.isManual ? `${incident.zoneLabel} (elegida a mano)` : incident.zoneLabel}
+            />
+            <Detail
+              label="Ubicación GPS"
+              value={
+                location
+                  ? `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}${
+                      location.accuracyM !== null ? ` · ±${Math.round(location.accuracyM)} m` : ''
+                    } · ${location.source === 'gps' ? 'GPS' : 'última conocida'} ${formatTime(location.capturedAt)}`
+                  : 'Sin coordenadas'
+              }
+            />
+            <Detail label="Hora del reporte (teléfono)" value={formatDateTime(incident.reportedAt)} />
+            <Detail label="Recepción en el servidor" value={formatDateTime(incident.receivedAt)} />
+            <Detail
+              label="Asignado a"
+              value={
+                incident.assignee
+                  ? `${incident.assignee.displayName}${incident.assignee.teamName ? ` · ${incident.assignee.teamName}` : ''}`
+                  : 'Sin asignar'
+              }
+            />
+            {incident.acceptedAt ? <Detail label="Aceptado" value={formatDateTime(incident.acceptedAt)} /> : null}
+            {incident.closedAt ? (
+              <Detail
+                label="Cerrado"
+                value={`${formatDateTime(incident.closedAt)}${incident.resolution ? ` · ${RESOLUTION_LABEL[incident.resolution]}` : ''}`}
+              />
+            ) : null}
           </div>
-          <p className={styles.mutedSmall}>{incident.description}</p>
+          <p className={styles.mutedSmall}>{incident.description ?? 'Sin descripción adjunta.'}</p>
         </Card>
 
         <Card>
-          <h2 className={styles.sectionTitle}>Acciones de demostración</h2>
+          <h2 className={styles.sectionTitle}>Acciones</h2>
 
           <div className={styles.formGrid}>
             <Field label="Cambiar estado" htmlFor="incident-status">
               <select
                 id="incident-status"
                 className={fieldStyles.select}
-                value={incident.status}
-                onChange={(event) => setPendingStatus(event.target.value as IncidentStatus)}
+                value=""
+                onChange={(event) => setPendingStatus((event.target.value || null) as IncidentStatus | null)}
+                disabled={incident.allowedTransitions.length === 0 || busy}
               >
-                {STATUS_OPTIONS.map((option) => (
+                <option value="">
+                  {incident.allowedTransitions.length === 0
+                    ? incident.status === 'cerrado'
+                      ? 'Incidente cerrado'
+                      : 'Asigna un rescatista primero'
+                    : `Actual: ${STATUS_LABEL[incident.status]}`}
+                </option>
+                {incident.allowedTransitions.map((option) => (
                   <option key={option} value={option}>
-                    {STATUS_LABEL[option]}
+                    {`Pasar a ${STATUS_LABEL[option]}`}
                   </option>
                 ))}
               </select>
             </Field>
 
-            <Field label="Asignar equipo" htmlFor="incident-team">
+            <Field label="Asignar rescatista" htmlFor="incident-team">
               <select
                 id="incident-team"
                 className={fieldStyles.select}
-                value={teamId}
-                onChange={(event) => setTeamId(event.target.value)}
+                value={selectedAssignee}
+                onChange={(event) => setAssignee(event.target.value)}
+                disabled={incident.status === 'cerrado' || busy}
               >
                 <option value="">Sin asignar</option>
-                {teams.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.name}
+                {rescuers.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {`${member.displayName}${member.teamName ? ` · ${member.teamName}` : ''} · ${
+                      member.availability === 'en_turno' ? 'en turno' : member.availability === 'ocupado' ? 'ocupado' : 'fuera de turno'
+                    }`}
                   </option>
                 ))}
               </select>
@@ -126,27 +236,59 @@ function IncidentDetail({ id }: { id: string | undefined }) {
           </div>
 
           <div className={styles.formActions}>
-            <Button onClick={() => assignIncident(incident.id, teamId || null)}>
+            <Button
+              onClick={() => void saveAssignment()}
+              disabled={
+                busy ||
+                incident.status === 'cerrado' ||
+                !selectedAssignee ||
+                selectedAssignee === String(incident.assignee?.id ?? '')
+              }
+            >
               Guardar asignación
             </Button>
             <Button kind="secondary" onClick={() => navigate('/rescatistas')}>
               Ver rescatistas
             </Button>
           </div>
+          <p className={styles.mutedSmall}>
+            Si el incidente es nuevo, asignarlo equivale a aceptarlo en nombre del rescatista.
+          </p>
         </Card>
       </div>
 
-      <Notice tone="warning">
-        Estos controles modifican únicamente los datos locales. En una versión real, cada
-        transición requeriría autorización del servidor y quedaría auditada.
-      </Notice>
+      <Card>
+        <h2 className={styles.sectionTitle}>Ubicación</h2>
+        <LeafletMap geo={geo.data} pins={pins} focus={mapFocus} height={320} label={`Mapa de ${incident.folio}`} />
+        <p className={styles.mutedSmall}>
+          {pins.length === 0
+            ? 'Sin GPS del visitante ni referencia ubicada: confirma la zona por radio. '
+            : 'Rojo: GPS enviado por el visitante. Naranja: referencia elegida, si tiene ubicación validada. '}
+          Caminos y mapa base © OpenStreetMap contributors (ODbL), sin validar.
+        </p>
+      </Card>
+
+      <Card>
+        <h2 className={styles.sectionTitle}>Historial</h2>
+        <ol className={styles.timeline}>
+          {incident.events.map((event) => (
+            <li key={event.id} className={styles.timelineItem}>
+              <span className={styles.timelineTime}>{formatTime(event.createdAt)}</span>
+              <div>
+                <div className={styles.timelineTitle}>{eventTitle(event)}</div>
+                <div className={styles.timelineDetail}>{eventDetail(event)}</div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Card>
 
       <Modal
         open={pendingStatus !== null}
-        title="¿Cambiar el estado del incidente?"
+        title={closing ? '¿Cerrar el incidente?' : '¿Cambiar el estado del incidente?'}
         description={
           pendingStatus
-            ? `${incident.id} pasará a «${STATUS_LABEL[pendingStatus]}» en la demostración local.`
+            ? `${incident.folio} pasará de «${STATUS_LABEL[incident.status]}» a «${STATUS_LABEL[pendingStatus]}». El cambio queda en el historial con tu nombre.`
             : undefined
         }
         onClose={() => setPendingStatus(null)}
@@ -155,19 +297,57 @@ function IncidentDetail({ id }: { id: string | undefined }) {
             <Button kind="secondary" onClick={() => setPendingStatus(null)}>
               Cancelar
             </Button>
-            <Button
-              onClick={() => {
-                if (pendingStatus) updateIncidentStatus(incident.id, pendingStatus);
-                setPendingStatus(null);
-              }}
-            >
-              Confirmar cambio
+            <Button onClick={() => void confirmStatus()} disabled={busy || (closing && !chosenResolution)}>
+              {busy ? 'Guardando…' : 'Confirmar cambio'}
             </Button>
           </>
         }
-      />
+      >
+        <div className={styles.formGrid}>
+          {closing ? (
+            <Field label="Resultado" htmlFor="incident-resolution">
+              <select
+                id="incident-resolution"
+                className={fieldStyles.select}
+                value={chosenResolution}
+                onChange={(event) => setResolution(event.target.value as Resolution)}
+              >
+                {incident.closeResolutions.map((option) => (
+                  <option key={option} value={option}>
+                    {RESOLUTION_LABEL[option]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
+          <Field label="Nota (opcional)" htmlFor="incident-note">
+            <textarea
+              id="incident-note"
+              className={fieldStyles.textarea}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={1000}
+            />
+          </Field>
+        </div>
+      </Modal>
     </div>
   );
+}
+
+function eventTitle(event: IncidentEvent): string {
+  if (event.type === 'creado') return 'Recibido por el servidor';
+  if (event.type === 'aceptado') return 'Aceptado por el rescatista';
+  if (event.type === 'asignado') return 'Asignado desde el panel';
+  if (event.type === 'cierre') return 'Cerrado';
+  return event.toStatus ? STATUS_LABEL[event.toStatus] : 'Nota';
+}
+
+function eventDetail(event: IncidentEvent): string {
+  const actor =
+    event.actor.displayName ??
+    (event.actor.type === 'visitante' ? 'App del visitante' : event.actor.type === 'sistema' ? 'Sistema' : 'Personal');
+  return event.note ? `${actor} · ${event.note}` : actor;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
@@ -177,8 +357,4 @@ function Detail({ label, value }: { label: string; value: string }) {
       <span className={styles.detailValue}>{value}</span>
     </div>
   );
-}
-
-function capitalize(value: string): string {
-  return value.charAt(0).toLocaleUpperCase('es-MX') + value.slice(1);
 }

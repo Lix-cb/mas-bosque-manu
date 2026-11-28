@@ -1,25 +1,40 @@
 import { Feather } from '@expo/vector-icons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { Button } from '@/components/buttons';
 import { Badge, Notice, SkeletonCard } from '@/components/feedback';
 import { Screen } from '@/components/layout';
 import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
-import { useDemo } from '@/hooks/use-demo';
-import { sosFallbackTip, tips } from '@/data/fixtures';
-import type { DemoTip } from '@/types/models';
+import { formatDate, formatTime } from '@/data/report-presentation';
+import { useAppState } from '@/hooks/use-app-state';
+import type { PackTip } from '@/services/content-pack';
 import { color, iconSize, space } from '@/constants/theme';
 
 /**
  * V13 · Safety tips, V13-a · Tips not saved, V13-b · Loading.
- * Content comes from `src/data/fixtures.ts`; there is no CMS or download yet.
+ * Tips are the content published from the admin panel, read from the copy saved on
+ * the phone. Published changes arrive with the next update while the server is in
+ * reach; drafts never do.
  */
 export default function SafetyTipsScreen() {
-  const { environment } = useDemo();
+  const { packStatus, stored, checkForContentUpdate } = useAppState();
 
-  if (environment.tips === 'missing') return <MissingBody />;
-  if (environment.tips === 'loading') return <LoadingBody />;
+  // Opening the tab pulls content published since the last check, if the server is in reach.
+  useFocusEffect(
+    useCallback(() => {
+      void checkForContentUpdate();
+    }, [checkForContentUpdate]),
+  );
+
+  if (packStatus === 'cargando') return <LoadingBody />;
+  if (packStatus !== 'guardado' || !stored) return <MissingBody />;
+
+  const list = stored.pack.tips.filter((tip) => tip.placement === 'lista');
+  const highlighted = stored.pack.tips.filter((tip) => tip.placement === 'destacado');
 
   return (
     <Screen>
@@ -27,30 +42,35 @@ export default function SafetyTipsScreen() {
         Consejos de seguridad
       </Txt>
 
-      <Badge label="Guardados en este dispositivo · v0.1" tone="success" />
+      <Badge
+        label={`Guardados en este dispositivo · ${formatDate(stored.downloadedAt)} ${formatTime(stored.downloadedAt)}`}
+        tone="success"
+      />
 
       <View style={styles.list}>
-        {tips.map((tip) => (
+        {list.map((tip) => (
           <TipRow key={tip.id} tip={tip} />
         ))}
       </View>
 
-      <Card tone="soft" style={styles.fallback}>
-        <Txt variant="subtitle">{sosFallbackTip.title}</Txt>
-        <Txt variant="body" style={styles.fallbackBody}>
-          {sosFallbackTip.body}
-        </Txt>
-      </Card>
+      {highlighted.map((tip) => (
+        <Card key={tip.id} tone="soft" style={styles.fallback}>
+          <Txt variant="subtitle">{tip.title}</Txt>
+          <Txt variant="body" style={styles.fallbackBody}>
+            {tip.body}
+          </Txt>
+        </Card>
+      ))}
 
       <Txt variant="caption" tone="textMuted" style={styles.footer}>
-        Contenido de muestra pendiente de validación. Disponible sin conexión sólo si se
-        guardó antes.
+        Contenido publicado por la administración del parque, pendiente de validación en
+        campo. Disponible sin conexión porque se guardó en este teléfono.
       </Txt>
     </Screen>
   );
 }
 
-function TipRow({ tip }: { tip: DemoTip }) {
+function TipRow({ tip }: { tip: PackTip }) {
   return (
     <View style={styles.tipRow}>
       <TipIcon icon={tip.icon} />
@@ -64,26 +84,31 @@ function TipRow({ tip }: { tip: DemoTip }) {
   );
 }
 
-function TipIcon({ icon }: { icon: DemoTip['icon'] }) {
-  if (icon === 'water') return <Feather name="droplet" size={iconSize.md} color={color.primary} />;
-  if (icon === 'battery') return <Feather name="battery" size={iconSize.md} color={color.primary} />;
-  if (icon === 'weather') return <Feather name="cloud" size={iconSize.md} color={color.primary} />;
+const FEATHER_ICON: Partial<Record<PackTip['icon'], React.ComponentProps<typeof Feather>['name']>> = {
+  water: 'droplet',
+  battery: 'battery',
+  weather: 'cloud',
+  shield: 'shield',
+  map: 'map',
+  alert: 'alert-triangle',
+  folder: 'folder',
+};
+
+function TipIcon({ icon }: { icon: PackTip['icon'] }) {
+  const name = FEATHER_ICON[icon];
+  if (name) return <Feather name={name} size={iconSize.md} color={color.primary} />;
   // Feather has no trail-sign icon, so it is drawn here.
   return (
     <Svg width={iconSize.md} height={iconSize.md} viewBox="0 0 24 24">
-      <Path
-        d="M4 9h12l3 3-3 3H4z"
-        stroke={color.primary}
-        strokeWidth={1.8}
-        strokeLinejoin="round"
-        fill="none"
-      />
+      <Path d="M4 9h12l3 3-3 3H4z" stroke={color.primary} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
     </Svg>
   );
 }
 
 /** V13-a: no local copy of the tips. */
 function MissingBody() {
+  const { health, download } = useAppState();
+  const online = health?.state === 'disponible';
   return (
     <Screen>
       <Txt variant="section" style={styles.header}>
@@ -98,14 +123,20 @@ function MissingBody() {
         mostrar artículos sin conexión.
       </Txt>
       <Notice tone="info" style={styles.missingNotice}>
-        La obtención y publicación de contenido se implementarán después. No se está
-        descargando información.
+        {online
+          ? 'El servidor del parque está disponible: descarga el contenido para consultarlo después sin conexión.'
+          : 'Conéctate a la red del parque para descargar los consejos junto con el plano.'}
       </Notice>
+      <Button
+        label={download.status === 'descargando' ? 'Descargando…' : 'Descargar contenido'}
+        onPress={() => router.push('/mapa-descarga')}
+        style={styles.missingAction}
+      />
     </Screen>
   );
 }
 
-/** V13-b: static loading state. */
+/** V13-b: reading the copy stored on the phone. */
 function LoadingBody() {
   return (
     <Screen>
@@ -117,8 +148,7 @@ function LoadingBody() {
         Cargando consejos
       </Txt>
       <Txt variant="body" style={styles.missingBody}>
-        Estamos revisando la copia almacenada en este dispositivo. Estado de carga
-        simulado.
+        Estamos revisando la copia almacenada en este dispositivo.
       </Txt>
       <View style={styles.skeletons}>
         <SkeletonCard />
@@ -146,5 +176,6 @@ const styles = StyleSheet.create({
   missingTitle: { marginTop: space.md },
   missingBody: { marginTop: 12, color: color.textSecondary },
   missingNotice: { marginTop: space.md },
+  missingAction: { marginTop: space.md },
   skeletons: { marginTop: space.md, gap: 12 },
 });

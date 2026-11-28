@@ -19,6 +19,11 @@ apps/rescuer/android/
 apps/rescuer/ios/
 .kotlin/
 
+# Built APKs and the folder that keeps release candidates (shared by hand, not via git)
+*.apk
+*.aab
+deliverables/
+
 # Signing keys and certificates
 *.jks
 *.keystore

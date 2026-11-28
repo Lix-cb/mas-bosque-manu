@@ -1,47 +1,99 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { statusTone } from '@/components/incident-parts';
 import { OperationScreen } from '@/components/shell';
-import { Button, Card, Tag, Txt } from '@/components/ui';
-import { useDemo } from '@/hooks/use-demo';
+import { Button, Card, Notice, Tag, Txt } from '@/components/ui';
+import { formatDateTime, normalizeText } from '@/constants/format';
 import { STATUS_LABEL } from '@/constants/incident-status';
+import { useAppState } from '@/hooks/use-app-state';
+import type { Incident } from '@/types/models';
 import { color, minTouchTarget, radius, space, typography } from '@/constants/theme';
 
 /**
- * Cases tab (no Figma frame): local search over the demo incidents, linking to R06.
- * The search ignores case and accents.
+ * Cases tab (no Figma frame): every incident this account can see, including older
+ * closed ones, with a search that ignores case and accents. Links to R06.
  */
 export default function CasesScreen() {
-  const { incidents } = useDemo();
+  const { authedRequest, profile } = useAppState();
+  const [cases, setCases] = useState<Incident[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [onlyMine, setOnlyMine] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      authedRequest<{ items: Incident[] }>('/incidents?order=recientes&limit=300')
+        .then((result) => {
+          if (!active) return;
+          setCases(result.items);
+          setError(null);
+        })
+        .catch((caught: unknown) => {
+          if (active) setError(caught instanceof Error ? caught.message : 'No se pudieron cargar los casos.');
+        });
+      return () => {
+        active = false;
+      };
+    }, [authedRequest]),
+  );
 
   const results = useMemo(() => {
-    const needle = normalize(query);
-    if (!needle) return incidents;
-    return incidents.filter((incident) =>
-      [incident.id, incident.summary, incident.title, incident.zoneLabel]
-        .map(normalize)
-        .some((field) => field.includes(needle)),
-    );
-  }, [incidents, query]);
+    const needle = normalizeText(query);
+    return cases.filter((incident) => {
+      if (onlyMine && incident.assignee?.id !== profile?.id) return false;
+      if (!needle) return true;
+      return [incident.folio, incident.summary, incident.title, incident.zoneLabel]
+        .map(normalizeText)
+        .some((field) => field.includes(needle));
+    });
+  }, [cases, onlyMine, profile?.id, query]);
 
   return (
     <OperationScreen title="Casos">
       <Card>
         <Txt variant="bodyStrong" tone="textPrimary">
-          Buscar en casos de demostración
+          Buscar casos
         </Txt>
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Identificador, zona o descripción"
+          placeholder="Folio, zona o descripción"
           placeholderTextColor={color.textMuted}
           accessibilityLabel="Buscar casos"
           style={styles.input}
         />
+        <View style={styles.toggles}>
+          <Pressable
+            onPress={() => setOnlyMine(false)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: !onlyMine }}
+            style={[styles.toggle, !onlyMine && styles.toggleSelected]}
+          >
+            <Txt variant="support" style={!onlyMine ? styles.toggleLabelSelected : undefined}>
+              Todos los visibles
+            </Txt>
+          </Pressable>
+          <Pressable
+            onPress={() => setOnlyMine(true)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: onlyMine }}
+            style={[styles.toggle, onlyMine && styles.toggleSelected]}
+          >
+            <Txt variant="support" style={onlyMine ? styles.toggleLabelSelected : undefined}>
+              Asignados a mí
+            </Txt>
+          </Pressable>
+        </View>
       </Card>
+
+      {error ? (
+        <Notice tone="warning" style={styles.empty}>
+          {`${error} Se muestran los últimos casos cargados.`}
+        </Notice>
+      ) : null}
 
       {results.length === 0 ? (
         <Card style={styles.empty}>
@@ -49,31 +101,25 @@ export default function CasesScreen() {
             Sin coincidencias
           </Txt>
           <Txt variant="support" style={styles.emptyBody}>
-            No encontramos «{query.trim()}» en los casos locales. No es un fallo de
-            conexión.
+            {query.trim() ? `No encontramos «${query.trim()}» en tus casos.` : 'No hay casos para mostrar.'}
           </Txt>
-          <Button
-            label="Limpiar búsqueda"
-            kind="secondary"
-            onPress={() => setQuery('')}
-            style={styles.emptyAction}
-          />
+          {query ? <Button label="Limpiar búsqueda" kind="secondary" onPress={() => setQuery('')} style={styles.emptyAction} /> : null}
         </Card>
       ) : (
         <View style={styles.list}>
           {results.map((incident) => (
             <Pressable
-              key={incident.id}
-              onPress={() => router.push(`/incidente/${incident.id}/seguimiento`)}
+              key={incident.folio}
+              onPress={() => router.push(`/incidente/${incident.folio}/seguimiento`)}
               accessibilityRole="button"
-              accessibilityLabel={`${incident.id}, ${incident.summary}`}
+              accessibilityLabel={`${incident.folio}, ${incident.summary}`}
               accessibilityHint="Abre el seguimiento del caso"
               style={({ pressed }) => [pressed && styles.pressed]}
             >
               <Card>
                 <View style={styles.rowHead}>
                   <Txt variant="subtitle" tone="textPrimary" style={styles.rowId}>
-                    {incident.id}
+                    {incident.folio}
                   </Txt>
                   <Tag label={STATUS_LABEL[incident.status]} tone={statusTone[incident.status]} />
                 </View>
@@ -81,8 +127,7 @@ export default function CasesScreen() {
                   {incident.summary}
                 </Txt>
                 <Txt variant="caption" tone="textMuted" style={styles.rowMeta}>
-                  Recibido {incident.receivedAt} · {incident.history.length} eventos
-                  registrados
+                  Recibido {formatDateTime(incident.receivedAt)} · {incident.assignee ? incident.assignee.displayName : 'Sin asignar'}
                 </Txt>
               </Card>
             </Pressable>
@@ -91,14 +136,6 @@ export default function CasesScreen() {
       )}
     </OperationScreen>
   );
-}
-
-function normalize(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es-MX')
-    .trim();
 }
 
 const styles = StyleSheet.create({
@@ -112,6 +149,17 @@ const styles = StyleSheet.create({
     color: color.textBody,
     ...typography.body,
   },
+  toggles: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  toggle: {
+    minHeight: minTouchTarget - 10,
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: color.border,
+    paddingHorizontal: 14,
+  },
+  toggleSelected: { borderColor: color.primary, backgroundColor: color.surfaceSoft },
+  toggleLabelSelected: { color: color.primaryDeep, fontWeight: '600' },
   list: { marginTop: space.md, gap: 12 },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowId: { flex: 1 },

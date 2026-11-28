@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/buttons';
@@ -6,10 +6,19 @@ import { Notice } from '@/components/feedback';
 import { ForestHero } from '@/components/forest-hero';
 import { BrandHeader, Screen, StatusChip } from '@/components/layout';
 import { Txt } from '@/components/typography';
+import { useAppState } from '@/hooks/use-app-state';
 import { color, space } from '@/constants/theme';
 
-/** V01 · Welcome. Introduces the app; "Comenzar" goes to V02. */
+/**
+ * V01 · Welcome. Introduces the app; "Comenzar" goes to V02. Once the visitor has
+ * finished the setup, the app opens straight on Home so SOS is one tap away.
+ */
 export default function WelcomeScreen() {
+  const { ready, onboarded } = useAppState();
+
+  if (!ready) return <Screen>{null}</Screen>;
+  if (onboarded) return <Redirect href="/(tabs)/inicio" />;
+
   return (
     <Screen>
       <BrandHeader />

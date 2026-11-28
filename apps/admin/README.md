@@ -3,23 +3,31 @@
 Admin web panel. Vite · React · React Router · TypeScript.
 
 **Screens:** A01–A09 from our Stage 2 Figma design, plus the incident detail page and a
-not-found page.
+not-found page. Everything is read from and saved to the project API.
 
-> Screens and navigation only, with sample data. No backend, no real sign-in and no
-> database.
+- Dashboard, charts and reports computed from the database; CSV export with the selected
+  period and status.
+- Incidents: table with filters and search, phone/radio reports, assignment, status
+  changes and full history.
+- Staff accounts and teams, trails/places/signs/kits, safety content (drafts stay
+  private), settings and audit log.
+- Maps with Leaflet + OpenStreetMap: in *Mapas y puntos* a point is placed by clicking
+  the map (only positions checked in the field); the incident detail shows the
+  visitor's GPS fix and the reference point.
 
 ## Run
 
-```bash
+```powershell
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173 (also http://<laptop-ip>:5173 on the network)
 ```
 
-Any username and password open the demo session.
+Sign in with `admin@bosque.test` (password in the root README). The panel calls the API
+on the same host, port 4000; set `VITE_API_URL` in `.env` only if it runs elsewhere.
 
 ## Check
 
-```bash
+```powershell
 npm run check      # tsc -b, ESLint and the render smoke test
 npm run build      # production build
 npm run smoke      # renders the 12 routes with react-dom/server
@@ -29,19 +37,17 @@ npm run smoke      # renders the 12 routes with react-dom/server
 
 ```text
 src/
-├── navigation/     app-routes.tsx: route tree, LoginGate and RequireDemoSession
+├── navigation/     app-routes.tsx: route tree, LoginGate and RequireSession
 ├── pages/          One page per screen (A01–A09) + shared page styles
-├── components/     AdminShell, UI kit, incident chart, schematic map (+ CSS Modules)
-├── constants/      incident-status.ts (labels, open statuses, tag tones)
-├── data/           fixtures.ts (mock data)
+├── components/     AdminShell, UI kit, incident chart, Leaflet map, illustrative plan (+ CSS Modules)
+├── services/       api.ts (HTTP client, CSV download, action ids)
+├── context/        session-context.ts, session-provider.tsx
+├── hooks/          use-session.ts, use-api.ts (load + periodic refresh)
+├── constants/      incident-status.ts (labels, tones, date formats)
 ├── types/          models.ts
-├── context/        demo-context.ts (context + types), demo-provider.tsx
-├── hooks/          use-demo.ts
 └── index.css       Design tokens as CSS custom properties
 scripts/
 └── render-smoke.mjs
 ```
-
-The demo scenarios are in the **Configuración** section.
 
 Project documentation: [`../../README.md`](../../README.md).

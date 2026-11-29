@@ -10,7 +10,7 @@ then the backend and the functional apps (ADR-009 onwards).
 | [ADR-003](#adr-003--folder-structure) | Folder structure |
 | [ADR-004](#adr-004--vite-and-react-router-for-the-admin-panel) | Vite and React Router for the admin panel |
 | [ADR-005](#adr-005--sample-data-instead-of-storage) | Sample data instead of storage *(replaced by ADR-009)* |
-| [ADR-006](#adr-006--system-font-instead-of-inter) | System font instead of Inter |
+| [ADR-006](#adr-006--system-font-instead-of-inter) | System font instead of Inter *(replaced by ADR-024)* |
 | [ADR-007](#adr-007--a-menu-to-see-every-screen-state) | A menu to see every screen state |
 | [ADR-008](#adr-008--tabs-without-a-figma-frame) | Tabs without a Figma frame |
 | [ADR-009](#adr-009--express-api-with-mysqlmariadb-on-xampp) | Express API with MySQL/MariaDB on XAMPP |
@@ -27,6 +27,8 @@ then the backend and the functional apps (ADR-009 onwards).
 | [ADR-020](#adr-020--browser-access-limited-to-the-local-network) | Browser access limited to the local network |
 | [ADR-021](#adr-021--release-candidate-protected-by-checks-not-by-a-freeze) | Release candidate protected by checks, not by a freeze |
 | [ADR-022](#adr-022--offline-base-map-bundled-in-the-apk) | Offline base map bundled in the APK |
+| [ADR-023](#adr-023--map-updates-travel-as-data-near-real-time-by-polling) | Map updates travel as data, near real time by polling |
+| [ADR-024](#adr-024--visual-identity-caldera) | Visual identity: Caldera |
 
 ---
 
@@ -97,7 +99,7 @@ Señal M-03, MBM-0248…) now come from the database seed.
 
 ### ADR-006 · System font instead of Inter
 
-The design uses Inter. To avoid bundling a font file, the apps use the system font
+*Replaced by ADR-024.* The design uses Inter. To avoid bundling a font file, the apps use the system font
 (`sans-serif` on Android, `System` on iOS) with the same sizes and weights as the
 design. Inter can be added later with `expo-font`.
 
@@ -290,4 +292,96 @@ stack or a WebGL renderer with font and sprite files, replacing Leaflet for no g
 moving parts than reading 5 MB once). Limits we accept: the extract is a snapshot of
 OpenStreetMap that must be regenerated to pick up changes; outside the covered area the
 map is blank; Expo Go, the web build and the admin panel keep using the online tiles.
+
+### ADR-023 · Map updates travel as data, near real time by polling
+
+The admin must add, edit and delete trails, places (kits, aid points, risk zones,
+accesses, viewpoints, geographic references) and signs from the map, and visitors must
+receive those changes before riding, keep them offline, and be told when something
+changed. The pieces already there were reused: the catalog with draft, published and
+retired states, the content pack with its version hash, and the app's background
+version check. What was added:
+
+- **Delete and bulk publish.** A record that no incident mentions can be deleted;
+  otherwise only retired, so incident history never loses its reference. *Publicar
+  cambios* publishes the drafts the admin confirms in one request.
+- **Publication date.** Migration 003 adds `content_releases`: whenever an admin change
+  alters the pack hash, the version is recorded with its time and author, and the pack
+  carries `publishedAt`. A hash alone cannot say *when*; the time of the first phone
+  that asked would be wrong.
+- **Notice on the phone.** The app compares the copy it had with the new one and keeps
+  the list of new, edited and removed records until the visitor dismisses it. Risk zones
+  come first. Updates are still downloaded automatically when the server is in reach:
+  a visitor who never taps a button still rides with the latest data. The date of the
+  information is shown on Home and on the map.
+
+- **Rescuers see the same points.** The rescuer app downloads the same pack, keeps the
+  references offline and draws them under the incident pins, with the same colors as
+  the panel and the visitor app, so a rescuer planning an access sees kits, aid points
+  and risk zones. It shows the same notice in the inbox and on the map.
+
+Point data needs no new APK; an unknown kind is shown as "Lugar". Each APK changes once,
+to learn the new kinds and the notice.
+
+**Real-time notices while connected.** With the app open and the server in reach, the
+version check runs about every 20 s, so a change published in the panel reaches the
+phone within that time. That is enough for map changes and for risk zones. A separate
+channel for urgent text notices ("incendio en la zona norte") would reuse the same
+pattern: a small table, a `GET /public/notices` read with the reachability check, and a
+banner. Rejected for now: WebSockets or Server-Sent Events (a new dependency and
+reconnection logic for a gain of seconds) and push notifications (they need Google's
+services and internet; none of that exists inside the park). Nothing reaches a phone
+whose app is closed or that is out of the network's reach.
+
+**LoRa / LoRaWAN, later.** It can carry short messages, from about a dozen to about 240
+bytes per transmission depending on range and data rate, with limited airtime: enough
+for an alert code with a zone ("AVISO 3 · zona norte · evitar La Mesa"), never for
+maps or the content pack. Phones have no LoRa radio, so it would reach visitors only
+through extra hardware (paired receivers or fixed signs) and a gateway connected to
+the server. That is a separate project with field tests and coverage checks; nothing
+in the apps pretends to use it.
+
+### ADR-024 · Visual identity: Caldera
+
+On 28 November 2026 the owner compared three visual directions in a separate lab app
+(`design-lab/`, which the apps never import) and chose **Caldera**. It takes its colours
+from the forest's volcanic ground: jal (pumice) grey, obsidian, lava, sulfur and the
+green of the hot springs. The visitor and rescuer apps follow the lab's Caldera screens.
+The admin panel keeps the layout and navigation of another lab proposal (dark rail,
+light top bar, one full-width alert field, a ruled strip of figures, panels) in
+Caldera's colours and type. That layout belongs to the panel only.
+
+- **Each colour has one job.**
+  - Lava `#CF3519` marks an emergency: the SOS button, an alert nobody has taken, the
+    accept action.
+  - Sulfur `#E8B908` marks "Prueba local", pending changes and stale data.
+  - Thermal `#0B6B5F` marks what the server confirmed and the user's position.
+  - Obsidian `#131416` carries structure: the slab on the phones, the rail in the panel.
+  - The ground is jal `#E5E3DE`, with `#F1F0EC` surfaces.
+- **Type.** Geologica (SIL Open Font License) ships with the apps, so no font is loaded
+  from the internet (ADR-018).
+  - The phone apps load seven static instances with `expo-font` before the splash
+    screen hides.
+  - The panel serves the variable font (Latin and Latin Extended subsets) and turns on
+    its sharp terminals for headings.
+
+  This replaces ADR-006.
+- **Shapes and icons.** Corners are square. Cut corners appear only on emergency
+  actions, the slab, the panel's alert field and the small place markers. Icons are one
+  set of 2 px line drawings with the same geometry in the three apps: react-native-svg
+  on the phones and inline SVG in the panel.
+- **Copy.** Facts are written as sentences or on separate lines, never joined with a
+  middle dot, and actions carry no small disclaimer captions. Some API and database
+  strings still contain the dot; the apps convert them when drawing and the API is
+  unchanged. Times use the 24-hour clock.
+- **Logo.** The park's line-art logo, in an ink version and a light version, appears
+  only at large sizes:
+  - visitor: welcome screen and test settings;
+  - rescuer: sign-in and profile;
+  - panel: sign-in and the rail. In the compact rail the panel uses the logo's MBM
+    lettering instead.
+
+**Limits.** Inside the map WebView, the base map, the paths and the GPS dot keep their
+earlier colours; only the pins follow the new palette. The Android splash colour and the
+launcher icon change only with `app.json` and a new APK build.
 

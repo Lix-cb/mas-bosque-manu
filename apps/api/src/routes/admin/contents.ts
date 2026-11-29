@@ -7,6 +7,7 @@ import { slugify, uniqueSlug } from '../../lib/slug.ts';
 import { optionalText, parse, text } from '../../lib/validation.ts';
 import { audit } from '../../services/audit.ts';
 import { clientIp, getAuth } from '../../services/auth.ts';
+import { recordContentRelease } from '../../services/content-pack.ts';
 
 const icon = z.enum(['signpost', 'water', 'battery', 'weather', 'shield', 'map', 'alert', 'folder']);
 const placement = z.enum(['lista', 'destacado']);
@@ -113,6 +114,7 @@ export function contentsRouter(db: Pool): Router {
       detail: input.title,
       ip: clientIp(req),
     });
+    await recordContentRelease(db, actor.id);
     res.status(201).json({ content: await load(result.insertId) });
   });
 
@@ -153,6 +155,7 @@ export function contentsRouter(db: Pool): Router {
       detail: input.title ?? current.title,
       ip: clientIp(req),
     });
+    await recordContentRelease(db, actor.id);
     res.json({ content: await load(id) });
   });
 

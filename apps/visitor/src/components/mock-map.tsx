@@ -1,16 +1,16 @@
-import { Feather } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
+import { PlaceTile } from '@/components/icon';
 import { Txt } from '@/components/typography';
 import type { CatalogEntry } from '@/services/content-pack';
-import { color, radius, space } from '@/constants/theme';
+import { color, space } from '@/constants/theme';
 
 /**
- * Schematic plan, not cartography: a hand-drawn SVG (contour lines and a dashed
- * trail) with markers placed at the plan positions published by the admin panel.
- * There is no map SDK, tiles or geographic projection, and the
- * "Plano esquemático · No usar para navegar" label is always shown.
+ * Schematic plan, not cartography: a drawn SVG (contour lines and a dashed trail) with
+ * markers placed at the plan positions published by the admin panel. It is only used
+ * for copies saved before the map existed. There is no map SDK, tiles or geographic
+ * projection, and the "no usar para navegar" label is always shown.
  */
 
 export type MapMarker = {
@@ -23,17 +23,19 @@ export type MapMarker = {
 };
 
 const CONTOURS = [
-  'M0 46 C 70 26, 140 66, 210 44 S 330 20, 400 40',
-  'M0 80 C 80 60, 150 96, 220 76 S 340 54, 400 72',
-  'M0 116 C 60 100, 130 134, 205 112 S 330 92, 400 108',
-  'M0 152 C 90 134, 160 168, 230 148 S 340 128, 400 142',
-  'M0 190 C 70 172, 150 204, 225 184 S 335 164, 400 178',
+  'M0 46 L70 34 L140 58 L210 44 L330 26 L400 40',
+  'M0 80 L80 66 L150 90 L220 76 L340 58 L400 72',
+  'M0 116 L60 104 L130 128 L205 112 L330 96 L400 108',
+  'M0 152 L90 138 L160 162 L230 148 L340 132 L400 142',
+  'M0 190 L70 176 L150 198 L225 184 L335 168 L400 178',
 ];
 
-const TRAIL = 'M44 212 C 92 198, 118 150, 168 128 S 258 108, 300 54';
+const TRAIL = 'M44 212 L92 198 L118 160 L168 128 L258 112 L300 54';
+
+const TILE_KIND: Record<MapMarker['kind'], string> = { kit: 'kit', signal: 'senal', trail: 'ruta', place: 'otro' };
 
 /**
- * There is no "you are here" dot: the plan has no geographic projection, so a GPS
+ * There is no "you are here" mark: the plan has no geographic projection, so a GPS
  * fix cannot be placed on it honestly.
  */
 export function MockMap({
@@ -54,20 +56,11 @@ export function MockMap({
   return (
     <View style={[styles.wrapper, { height }, style]}>
       <Svg width="100%" height="100%" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice">
-        <Rect x={0} y={0} width={400} height={240} fill={color.mapFill} />
-        <Path d="M0 0 H400 V96 C 300 118, 180 70, 0 104 Z" fill={color.mapFillSoft} opacity={0.75} />
-        <Path d="M0 172 C 120 150, 250 196, 400 168 V240 H0 Z" fill={color.mapFillSoft} opacity={0.6} />
+        <Rect x={0} y={0} width={400} height={240} fill={GROUND} />
         {CONTOURS.map((d) => (
-          <Path key={d} d={d} stroke={color.mapContour} strokeWidth={2} fill="none" opacity={0.9} />
+          <Path key={d} d={d} stroke={color.border} strokeWidth={1.6} fill="none" />
         ))}
-        <Path
-          d={TRAIL}
-          stroke={color.mapTrail}
-          strokeWidth={3.5}
-          strokeLinecap="round"
-          strokeDasharray="10 9"
-          fill="none"
-        />
+        <Path d={TRAIL} stroke={color.slab} strokeWidth={2.4} strokeDasharray="9 6" fill="none" />
       </Svg>
 
       {markers.map((marker) => (
@@ -80,14 +73,14 @@ export function MockMap({
       ))}
 
       {areaLabel ? (
-        <Txt variant="caption" tone="primaryDeep" style={styles.areaLabel}>
+        <Txt variant="label" style={styles.areaLabel}>
           {areaLabel}
         </Txt>
       ) : null}
 
       <View style={styles.disclaimer}>
         <Txt variant="caption" tone="textSecondary">
-          Plano esquemático · No usar para navegar
+          Plano esquemático. No usar para navegar.
         </Txt>
       </View>
     </View>
@@ -105,7 +98,7 @@ function MarkerPin({
 }) {
   const content = (
     <View style={[styles.marker, selected && styles.markerSelected]}>
-      <Feather name={MARKER_ICON[marker.kind]} size={marker.kind === 'kit' ? 18 : 16} color={color.primary} />
+      <PlaceTile kind={TILE_KIND[marker.kind]} size={24} />
     </View>
   );
 
@@ -113,7 +106,7 @@ function MarkerPin({
     position: 'absolute',
     left: `${marker.x * 100}%`,
     top: `${marker.y * 100}%`,
-    transform: [{ translateX: -17 }, { translateY: -17 }],
+    transform: [{ translateX: -20 }, { translateY: -20 }],
   };
 
   if (!onPress) return <View style={positioned}>{content}</View>;
@@ -124,7 +117,7 @@ function MarkerPin({
       accessibilityRole="button"
       accessibilityLabel={marker.label}
       accessibilityState={{ selected }}
-      hitSlop={8}
+      hitSlop={4}
       style={positioned}
     >
       {content}
@@ -142,43 +135,31 @@ export function markersFromCatalog(entries: CatalogEntry[]): MapMarker[] {
   });
 }
 
-const MARKER_ICON: Record<MapMarker['kind'], React.ComponentProps<typeof Feather>['name']> = {
-  kit: 'plus-square',
-  signal: 'bookmark',
-  trail: 'navigation',
-  place: 'map-pin',
-};
+const GROUND = '#E1DED7';
 
 const styles = StyleSheet.create({
   wrapper: {
-    borderRadius: radius.md,
     overflow: 'hidden',
-    backgroundColor: color.mapFill,
+    backgroundColor: GROUND,
     justifyContent: 'flex-end',
   },
   marker: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.sm,
-    backgroundColor: color.surface,
-    borderWidth: 1.5,
-    borderColor: color.primary,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  markerSelected: { backgroundColor: color.surfaceSoft, borderWidth: 2.5 },
+  markerSelected: { backgroundColor: 'rgba(19,20,22,0.12)' },
   areaLabel: {
     position: 'absolute',
     top: space.sm,
     left: space.sm,
-    fontWeight: '600',
   },
   disclaimer: {
     position: 'absolute',
     left: space.sm,
     bottom: space.sm,
     backgroundColor: color.surface,
-    borderRadius: radius.sm,
     paddingVertical: 4,
     paddingHorizontal: 8,
   },

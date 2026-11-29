@@ -1,4 +1,3 @@
-import { Feather } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import {
   Pressable,
@@ -10,29 +9,51 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Wordmark } from '@/components/brand';
 import { IconButton } from '@/components/buttons';
+import { Diamond, Icon } from '@/components/icon';
 import { Txt } from '@/components/typography';
-import { color, iconSize, minTouchTarget, radius, screenPadding, space } from '@/constants/theme';
+import { color, minTouchTarget, screenPadding, space } from '@/constants/theme';
 
 /**
- * Amber strip shown above every visitor screen. Requests go to the project's own
+ * Sulfur strip shown above every visitor screen. Requests go to the project's own
  * server, never to emergency services, and the strip says so. Tapping it opens the
  * test settings (`/ajustes`): server address, connection check and saved data.
  */
 export function TestModeBar() {
   const pathname = usePathname();
-  if (pathname === '/ajustes') return null;
+  const label = 'Prueba local. Las solicitudes llegan al servidor del proyecto, no al 911.';
+  const content = (
+    <>
+      <Icon name="alert" size={17} tint={color.slab} />
+      <View style={styles.testBarText}>
+        <Txt variant="label" style={styles.testBarStrong}>
+          Prueba local
+        </Txt>
+        <Txt variant="label" style={styles.testBarPlain}>
+          No contacta al 911
+        </Txt>
+      </View>
+    </>
+  );
+  // On the test settings themselves the strip stays as a statement, not a link to itself.
+  if (pathname === '/ajustes') {
+    return (
+      <View accessible accessibilityLabel={label} style={styles.testBar}>
+        {content}
+      </View>
+    );
+  }
   return (
     <Pressable
       onPress={() => router.push('/ajustes')}
       accessibilityRole="button"
-      accessibilityLabel="Prueba local. Las solicitudes llegan al servidor del proyecto, no al 911."
+      accessibilityLabel={label}
       accessibilityHint="Abre los ajustes de la prueba"
-      style={({ pressed }) => [styles.testBar, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.testBar, pressed && styles.testBarPressed]}
     >
-      <Txt variant="caption" style={styles.testBarText}>
-        Prueba local · No contacta al 911
-      </Txt>
+      {content}
+      <Icon name="chevron" size={14} tint={color.slab} />
     </Pressable>
   );
 }
@@ -63,40 +84,27 @@ export function TopBar({
     <View style={styles.topBar}>
       {showBack ? (
         <IconButton onPress={goBack} accessibilityLabel="Volver" style={styles.backButton}>
-          <Feather name="arrow-left" size={iconSize.md} color={color.primary} />
+          <Icon name="back" size={24} />
         </IconButton>
-      ) : (
-        <View style={styles.backSpacer} />
-      )}
-      <Txt variant="section" style={styles.topBarTitle} numberOfLines={1}>
+      ) : null}
+      <Txt variant="section" style={styles.topBarTitle} numberOfLines={2} accessibilityRole="header">
         {title}
       </Txt>
     </View>
   );
 }
 
-/** Brand header used in V01 and V04: green shield plus "Más Bosque / MANU". */
+/** Name of the park system, used at the top of V01 and Home. */
 export function BrandHeader() {
   return (
     <View style={styles.brand}>
-      <View style={styles.brandMark}>
-        <Feather name="shield" size={18} color={color.textOnPrimary} />
-      </View>
-      <View>
-        <Txt variant="subtitle" style={styles.brandName}>
-          Más Bosque
-        </Txt>
-        <Txt variant="overline" tone="textSecondary">
-          MANU
-        </Txt>
-      </View>
+      <Wordmark />
     </View>
   );
 }
 
 /**
- * Screen container: safe area, test-mode strip and vertical scroll.
- * Uses the 24 px side margin from the mobile grid.
+ * Screen container: safe area, test strip and vertical scroll on the jal ground.
  */
 export function Screen({
   children,
@@ -118,7 +126,7 @@ export function Screen({
     <ScrollView
       style={styles.flex}
       contentContainerStyle={[
-        { paddingHorizontal: padding, paddingBottom: space.xl + insets.bottom },
+        { paddingHorizontal: padding, paddingBottom: space.xl + (footer ? 0 : insets.bottom) },
         contentStyle,
       ]}
       keyboardShouldPersistTaps="handled"
@@ -139,7 +147,7 @@ export function Screen({
   );
 }
 
-/** Small status chip used in V04 (GPS and connectivity). */
+/** Square status tag (GPS and connection): a diamond mark in the tone and a label. */
 export function StatusChip({
   label,
   tone,
@@ -148,13 +156,13 @@ export function StatusChip({
   tone: 'success' | 'info' | 'warning';
 }) {
   const palette = {
-    success: { bg: color.successSurface, fg: color.successText },
-    info: { bg: color.infoSurface, fg: color.infoText },
-    warning: { bg: color.warningSurface, fg: color.warningText },
+    success: { bg: color.successSurface, fg: color.successText, mark: color.thermal },
+    info: { bg: color.surface, fg: color.textPrimary, mark: color.slab },
+    warning: { bg: color.warningSurface, fg: color.warningText, mark: color.sulfur },
   }[tone];
   return (
     <View style={[styles.chip, { backgroundColor: palette.bg }]}>
-      <View style={[styles.chipDot, { backgroundColor: palette.fg }]} />
+      <Diamond size={9} fill={palette.mark} stroke={tone === 'warning' ? color.sulfurText : undefined} />
       <Txt variant="caption" style={{ color: palette.fg, fontWeight: '600' }}>
         {label}
       </Txt>
@@ -166,41 +174,33 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: color.background },
   testBar: {
-    backgroundColor: color.warningSurface,
-    paddingVertical: 7,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 10,
+    minHeight: minTouchTarget,
+    paddingHorizontal: screenPadding,
+    backgroundColor: color.sulfur,
   },
-  testBarText: { color: color.warningText },
-  pressed: { opacity: 0.75 },
+  testBarPressed: { backgroundColor: color.sulfurPressed },
+  testBarText: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
+  testBarStrong: { color: color.slab, fontWeight: '700' },
+  testBarPlain: { color: color.slab, fontWeight: '500' },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
-    minHeight: minTouchTarget,
-    marginTop: space.sm,
-    marginBottom: space.md,
+    gap: space.xs,
+    minHeight: 56,
+    marginTop: space.xs,
+    marginBottom: space.sm,
   },
   backButton: { marginLeft: -12 },
-  backSpacer: { width: 0 },
   topBarTitle: { flex: 1 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: space.md },
-  brandMark: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.sm,
-    backgroundColor: color.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandName: { color: color.textPrimary },
+  brand: { marginTop: space.md },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderRadius: radius.pill,
     paddingVertical: 5,
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
   },
-  chipDot: { width: 6, height: 6, borderRadius: 3 },
 });

@@ -6,11 +6,13 @@
 //   node scripts/verify-all.mjs            everything (about 3–5 minutes)
 //   node scripts/verify-all.mjs --quick    skip the Android bundles
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const REPO = path.resolve(import.meta.dirname, '..');
+// The real path, so a terminal that reports the drive as 'c:' instead of 'C:' does not give
+// Vite two spellings of one file (the panel smoke test would load React twice).
+const REPO = realpathSync.native(path.resolve(import.meta.dirname, '..'));
 const quick = process.argv.includes('--quick');
 
 // Code paths the screens must keep using. A visual change may move markup around, but
@@ -37,6 +39,14 @@ const GUARDS = [
   ['apps/visitor/src/components/map/map-html.ts', ['la-primavera.pmtiles', 'OpenStreetMap', 'useOnlineTiles'], 'the map reads the base map from the APK, keeps the attribution and the online fallback'],
   ['apps/rescuer/src/components/map/map-html.ts', ['la-primavera.pmtiles', 'OpenStreetMap', 'useOnlineTiles'], 'the map reads the base map from the APK, keeps the attribution and the online fallback'],
   ['apps/visitor/app.json', ['with-offline-basemap'], 'the APK build copies the offline base map'],
+  ['apps/admin/src/pages/locations.tsx', ["method: 'DELETE'", '/admin/catalog/publish', 'onPick'], 'the admin adds points on the map, deletes them and publishes drafts'],
+  ['apps/visitor/src/context/app-state.tsx', ['@/services/pack-changes', 'fetchPackVersion'], 'published map changes reach the phone and become a notice'],
+  ['apps/visitor/src/screens/home/home-screen.tsx', ['PackUpdateNotice', 'lastUpdated'], 'Home shows the map update notice and when the information was updated'],
+  ['apps/visitor/src/screens/map/offline-map-screen.tsx', ['PackUpdateNotice', 'lastUpdated'], 'the map shows the update notice and when the information was updated'],
+  ['apps/rescuer/src/context/app-state.tsx', ['/public/content-pack', '@/services/pack-changes'], 'the rescuer app downloads the published park references and detects changes'],
+  ['apps/rescuer/src/screens/map/incidents-map-screen.tsx', ['referencePins', 'MapUpdateNotice', 'lastUpdated'], 'the rescuer map shows park references, the update notice and their date'],
+  ['apps/rescuer/src/screens/incident/incident-map-screen.tsx', ['referencePins'], 'the incident map shows the park references'],
+  ['apps/rescuer/src/screens/alerts/alerts-screen.tsx', ['MapUpdateNotice'], 'the inbox tells the rescuer about map updates'],
   ['apps/rescuer/app.json', ['with-offline-basemap'], 'the APK build copies the offline base map'],
 ];
 

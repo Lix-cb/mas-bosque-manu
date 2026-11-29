@@ -1,83 +1,88 @@
-/* A01 · Admin sign in. */
+/* A01 · Admin sign in: the logo in ink on jal, and the form on a light panel. */
 
 .page {
   min-height: 100vh;
-  background: var(--admin-sidebar);
+  background: var(--jal);
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-xxl);
   padding: var(--space-xxl);
 }
 
 .intro {
-  max-width: 420px;
+  max-width: 440px;
   justify-self: end;
-  color: var(--text-on-dark);
 }
 
-.mark {
-  width: 64px;
-  height: 64px;
-  border-radius: var(--radius-lg);
-  background: var(--admin);
-  display: grid;
-  place-items: center;
+.logo {
+  display: block;
+  width: 220px;
+  height: 220px;
+  margin-left: -12px;
 }
 
 .title {
-  margin-top: var(--space-xl);
-  font-size: 38px;
-  color: var(--text-on-dark);
-  line-height: 1.1;
+  margin-top: var(--space-lg);
+  font-size: var(--step-display);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .subtitle {
-  margin-top: var(--space-md);
-  font-size: 22px;
-  font-weight: 700;
-  color: #b9a3e8;
+  margin-top: var(--space-sm);
+  font-size: var(--step-title);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .lead {
   margin-top: var(--space-md);
-  font-size: 16px;
-  color: var(--text-on-dark-muted);
+  font-size: var(--step-body);
+  color: var(--ink-2);
+  max-width: 36ch;
 }
 
-.restricted {
-  margin-top: var(--space-xl);
+.testPlate {
+  margin-top: var(--space-lg);
+  display: inline-grid;
+  gap: 2px;
+  background: var(--sulfur);
+  color: var(--obsidian);
+  padding: 10px 14px;
+}
+
+.testTitle {
   display: inline-flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  background: var(--admin-sidebar-hover);
-  border-radius: var(--radius-md);
-  padding: var(--space-md) var(--space-lg);
-  color: var(--text-on-dark);
+  align-items: center;
+  gap: 6px;
+  font-size: var(--step-label);
+  font-weight: 800;
 }
 
-.restrictedLabel {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.7px;
+.testDetail {
+  font-size: var(--step-caption);
+  font-weight: 500;
 }
 
-.formCard {
+.form {
   justify-self: start;
   width: 100%;
-  max-width: 460px;
-  background: var(--surface);
-  border-radius: var(--radius-lg);
+  max-width: 440px;
+  background: var(--jal-light);
+  border: 1px solid var(--jal-line);
   padding: var(--space-xl);
 }
 
 .formTitle {
-  font-size: 30px;
+  font-size: var(--step-headline);
 }
 
 .formLead {
-  margin-top: var(--space-sm);
-  color: var(--text-secondary);
+  margin-top: 6px;
+  color: var(--ink-2);
+  font-size: var(--step-label);
 }
 
 .fields {
@@ -86,61 +91,84 @@
   gap: var(--space-md);
 }
 
-.fieldShell {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 12px 16px;
-}
-
-.fieldShell:focus-within {
-  border-color: var(--admin);
+.field {
+  display: grid;
+  gap: 6px;
 }
 
 .fieldLabel {
-  display: block;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-heading);
+  font-size: var(--step-label);
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .fieldInput {
   width: 100%;
-  border: none;
+  min-height: 46px;
+  border: 1.5px solid var(--jal-line);
+  background: var(--jal-light);
+  padding: 10px 12px;
+  font-size: var(--step-body);
+  color: var(--ink);
+}
+
+.fieldInput:focus {
+  border-color: var(--obsidian);
   outline: none;
-  background: none;
-  margin-top: 4px;
-  font-size: 15px;
-  color: var(--text-secondary);
+}
+
+.fieldInput:focus-visible {
+  outline: 2px solid var(--thermal);
+  outline-offset: 2px;
+}
+
+.fieldInput::placeholder {
+  color: var(--ink-3);
+}
+
+.error {
+  margin-top: var(--space-md);
 }
 
 .submit {
   margin-top: var(--space-lg);
+  display: grid;
 }
 
 .help {
   margin-top: var(--space-md);
-  font-size: 14px;
-  color: var(--text-secondary);
+  font-size: var(--step-label);
+  color: var(--ink-2);
 }
 
-.demoNote {
-  margin-top: var(--space-lg);
+.server {
+  margin-top: 6px;
+  font-size: var(--step-caption);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 900px) {
   .page {
-    grid-template-columns: 1fr;
-    padding: var(--space-xl) var(--space-lg);
-    align-content: center;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xl);
+    padding: var(--space-xl) var(--space-md);
+    align-content: start;
   }
 
   .intro,
-  .formCard {
+  .form {
     justify-self: stretch;
     max-width: none;
   }
 
+  .logo {
+    width: 140px;
+    height: 140px;
+    margin-left: -8px;
+  }
+
   .title {
-    font-size: 30px;
+    font-size: var(--step-headline);
   }
 }

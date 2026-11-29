@@ -1,14 +1,13 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Txt } from '@/components/typography';
-import { color, minTouchTarget, radius, space } from '@/constants/theme';
+import { color, minTouchTarget } from '@/constants/theme';
 
 export type SegmentOption<T extends string> = { value: T; label: string };
 
 /**
- * Segmented control (e.g. `Rutas | Lugares | Señales`).
- * The selected option changes background, border and font weight, so the state
- * is not conveyed by color alone.
+ * Filter tabs (e.g. `Rutas | Lugares | Señales`). The selected tab gets an obsidian
+ * bar and a heavier, darker label, so the state is not conveyed by color alone.
  */
 export function Segmented<T extends string>({
   options,
@@ -32,19 +31,12 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             accessibilityLabel={option.label}
-            style={({ pressed }) => [
-              styles.segment,
-              selected ? styles.segmentSelected : styles.segmentIdle,
-              pressed && styles.pressed,
-            ]}
+            style={({ pressed }) => [styles.segment, pressed && styles.pressed]}
           >
-            <Txt
-              variant="bodyStrong"
-              style={selected ? styles.labelSelected : styles.labelIdle}
-              numberOfLines={1}
-            >
+            <Txt variant="label" style={selected ? styles.labelSelected : styles.labelIdle} numberOfLines={1}>
               {option.label}
             </Txt>
+            {selected ? <View style={styles.bar} /> : null}
           </Pressable>
         );
       })}
@@ -53,19 +45,16 @@ export function Segmented<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  group: { flexDirection: 'row', gap: space.sm },
+  group: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: color.border },
   segment: {
     flex: 1,
     minHeight: minTouchTarget,
-    borderRadius: radius.md,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: space.sm,
+    paddingHorizontal: 6,
   },
-  segmentIdle: { backgroundColor: color.surface, borderColor: color.border },
-  segmentSelected: { backgroundColor: color.surfaceSoft, borderColor: color.primary },
-  labelIdle: { color: color.textSecondary, fontWeight: '400' },
-  labelSelected: { color: color.primaryDeep, fontWeight: '600' },
-  pressed: { opacity: 0.78 },
+  bar: { position: 'absolute', left: '18%', right: '18%', bottom: -1, height: 3, backgroundColor: color.slab },
+  labelIdle: { color: color.textMuted, fontWeight: '500' },
+  labelSelected: { color: color.textPrimary, fontWeight: '700' },
+  pressed: { backgroundColor: color.surfaceSoft },
 });

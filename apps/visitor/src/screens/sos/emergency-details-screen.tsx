@@ -1,4 +1,3 @@
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
@@ -6,16 +5,17 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/buttons';
 import { Badge, Notice } from '@/components/feedback';
 import { FormField, SelectField } from '@/components/fields';
+import { Icon } from '@/components/icon';
 import { Screen, TopBar } from '@/components/layout';
 import { Segmented } from '@/components/segmented';
+import { LavaButton, Slab } from '@/components/slab';
 import { REFERENCE_CATEGORIES } from '@/constants/reference-categories';
-import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
 import { formatTime, timeAgo } from '@/data/report-presentation';
 import { useAppState } from '@/hooks/use-app-state';
 import type { SosLocation } from '@/services/sos-outbox';
 import type { ReferenceCategory } from '@/types/models';
-import { color, iconSize, space } from '@/constants/theme';
+import { color, space, tabular } from '@/constants/theme';
 
 /**
  * V06 · Emergency details, and V06-a · Manual reference without GPS.
@@ -34,7 +34,7 @@ export default function EmergencyDetailsScreen() {
 
   const hasPosition = bestLocation !== null;
   const selected = catalog.find((entry) => entry.key === draft.referenceKey) ?? null;
-  const selectedLabel = selected ? (draft.referenceIsManual ? `${selected.name} · Manual` : selected.name) : null;
+  const selectedLabel = selected ? (draft.referenceIsManual ? `${selected.name} (elegida a mano)` : selected.name) : null;
 
   const submit = async () => {
     if (sending) return;
@@ -54,13 +54,26 @@ export default function EmergencyDetailsScreen() {
   };
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        <Slab inset>
+          <LavaButton
+            label={sending ? 'Guardando…' : 'Enviar alerta'}
+            onPress={() => void submit()}
+            disabled={sending}
+            accessibilityHint="Guarda la solicitud en este teléfono y la envía al servidor del parque. No contacta al 911."
+          />
+        </Slab>
+      }
+    >
       <TopBar title="Detalles de emergencia" backTo="/sos/confirmar" />
 
-      <Card>
+      <View style={styles.location}>
         <View style={styles.locationHeader}>
-          <Feather name="map-pin" size={iconSize.sm} color={color.primary} />
-          <Txt variant="subtitle">Tu ubicación</Txt>
+          <Icon name="crosshair" size={20} />
+          <Txt variant="subtitle" style={styles.locationTitle}>
+            Tu ubicación
+          </Txt>
           <FixBadge />
         </View>
 
@@ -70,10 +83,10 @@ export default function EmergencyDetailsScreen() {
           <>
             <Txt variant="support" style={styles.locationLine}>
               {fix.status === 'buscando'
-                ? 'Buscando señal GPS… Puedes enviar sin esperar.'
-                : 'Sin coordenadas, precisión ni hora GPS.'}
+                ? 'Buscando señal GPS. Puedes enviar sin esperar.'
+                : 'Sin coordenadas, precisión ni hora del GPS.'}
             </Txt>
-            <Txt variant="support">Una referencia manual no es una posición GPS.</Txt>
+            <Txt variant="support">Una referencia elegida a mano no es una posición GPS.</Txt>
           </>
         )}
 
@@ -89,7 +102,7 @@ export default function EmergencyDetailsScreen() {
         {fix.status === 'fallo' && fix.reason === 'gps_apagado' && locationStatus?.servicesEnabled ? (
           <Button label="Reintentar GPS" kind="ghost" onPress={startFix} style={styles.locationAction} />
         ) : null}
-      </Card>
+      </View>
 
       <FormField
         label="Descripción (opcional)"
@@ -111,28 +124,11 @@ export default function EmergencyDetailsScreen() {
 
       <Segmented options={REFERENCE_CATEGORIES} value={category} onChange={setCategory} style={styles.segmented} />
 
-      {hasPosition ? (
-        <Txt variant="support" style={styles.hint}>
-          Puedes enviar la alerta sin completar los campos opcionales.
-        </Txt>
-      ) : (
+      {hasPosition ? null : (
         <Notice tone="warning" style={styles.hint}>
           Las referencias del plano están pendientes de validar. Puedes enviar sin descripción ni referencia.
         </Notice>
       )}
-
-      <Button
-        label={sending ? 'Guardando…' : 'Enviar alerta'}
-        kind="danger"
-        onPress={() => void submit()}
-        disabled={sending}
-        accessibilityHint="Guarda la solicitud en este teléfono y la envía al servidor del parque. No contacta al 911."
-        style={styles.submit}
-      />
-
-      <Txt variant="support" tone="warningText" style={styles.footer}>
-        Se guarda primero en este teléfono. Tener GPS no significa que el servidor esté al alcance.
-      </Txt>
     </Screen>
   );
 }
@@ -151,31 +147,32 @@ function FixBadge() {
 
 function PositionLines({ location, searching }: { location: SosLocation; searching: boolean }) {
   const fresh = location.source === 'gps';
+  const accuracy =
+    location.accuracyM !== null ? `Precisión estimada de ±${Math.round(location.accuracyM)} m` : 'Precisión desconocida';
   return (
     <>
-      <Txt variant="section" style={styles.coords}>
+      <Txt variant="section" style={[styles.coords, tabular]}>
         {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
       </Txt>
       <Txt variant="support" style={styles.locationLine}>
-        {location.accuracyM !== null ? `Precisión estimada: ±${Math.round(location.accuracyM)} m` : 'Precisión desconocida'} ·{' '}
-        {fresh ? 'GPS' : 'Última posición conocida'}
+        {`${accuracy}, ${fresh ? 'lectura del GPS' : 'última posición conocida'}.`}
       </Txt>
       <Txt variant="support">
-        Leída a las {formatTime(location.capturedAt)} ({timeAgo(location.capturedAt)})
-        {searching ? ' · buscando una lectura más reciente…' : ''}
+        {`Leída a las ${formatTime(location.capturedAt)} (${timeAgo(location.capturedAt)}).`}
+        {searching ? ' Buscando una lectura más reciente.' : ''}
       </Txt>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  location: { paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.border },
   locationHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  locationTitle: { flexGrow: 1 },
   coords: { marginTop: 10 },
   locationLine: { marginTop: 6 },
   locationAction: { marginTop: 12 },
-  field: { marginTop: space.md },
+  field: { marginTop: space.lg },
   segmented: { marginTop: 12 },
-  hint: { marginTop: 12 },
-  submit: { marginTop: space.md },
-  footer: { marginTop: 12 },
+  hint: { marginTop: space.md },
 });

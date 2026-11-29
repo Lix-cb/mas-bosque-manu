@@ -1,15 +1,15 @@
-import { Feather } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput } from 'react-native';
+import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { OperationScreen } from '@/components/shell';
-import { Button, Card, IconRow, Notice, Txt } from '@/components/ui';
+import { Button, IconRow, Notice, Txt } from '@/components/ui';
 import { RESOLUTION_LABEL, STATUS_LABEL } from '@/constants/incident-status';
 import { useAppState } from '@/hooks/use-app-state';
 import { useIncidentDetail } from '@/hooks/use-incident-detail';
 import type { Resolution } from '@/types/models';
-import { color, iconSize, minTouchTarget, radius, space, typography } from '@/constants/theme';
+import { color, minTouchTarget, resolveFont, space, typography } from '@/constants/theme';
 
 /**
  * R07 · Close incident. Needs an explicit confirmation and is only offered when the
@@ -25,10 +25,11 @@ export default function CloseIncidentScreen() {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [rejection, setRejection] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
 
   if (!detail) {
     return (
-      <OperationScreen title="Cerrar incidente">
+      <OperationScreen title="Cerrar incidente" back={`/incidente/${id}`}>
         {loaded ? (
           <Notice tone="warning">{error?.message ?? 'No encontramos este incidente.'}</Notice>
         ) : (
@@ -66,48 +67,52 @@ export default function CloseIncidentScreen() {
   };
 
   return (
-    <OperationScreen title="Cerrar incidente">
-      <Card tone="success">
-        <Feather name="flag" size={iconSize.md} color={color.success} />
-        <Txt variant="section" tone="success" style={styles.headline}>
-          Finalizar atención
-        </Txt>
-        <Txt variant="support" style={styles.headlineBody}>
-          Cierra el caso solo después de completar el procedimiento.
-        </Txt>
-      </Card>
+    <OperationScreen title="Cerrar incidente" subtitle={detail.title} back={`/incidente/${detail.folio}/seguimiento`}>
+      <View style={styles.head}>
+        <Icon name="flag" size={28} tint={color.thermal} weight={2.2} />
+        <View style={styles.flex}>
+          <Txt variant="section" tone="textPrimary">
+            Finalizar atención
+          </Txt>
+          <Txt variant="support">Cierra el caso solo después de completar el procedimiento.</Txt>
+        </View>
+      </View>
 
-      <Card style={styles.summary}>
-        <IconRow icon="file-text" title="Incidente" detail={`${detail.folio} · ${STATUS_LABEL[detail.status]}`} />
-        <IconRow
-          icon="check-circle"
-          title="Resultado"
-          detail={chosen ? RESOLUTION_LABEL[chosen] : 'Sin resultado disponible'}
-          tone="success"
-        />
-      </Card>
+      <View style={styles.block}>
+        <IconRow icon="doc" title="Incidente" detail={`${detail.folio}, ${STATUS_LABEL[detail.status].toLocaleLowerCase('es-MX')}`} />
+        <IconRow icon="confirmed" title="Resultado" detail={chosen ? RESOLUTION_LABEL[chosen] : 'Sin resultado disponible'} tone="success" />
+      </View>
 
       {options.length > 1 ? (
-        <Card style={styles.summary}>
-          <Txt variant="bodyStrong" tone="textPrimary">
+        <View style={styles.block}>
+          <Txt variant="label" tone="textPrimary">
             Resultado del cierre
           </Txt>
-          {options.map((option) => (
-            <Pressable
-              key={option}
-              onPress={() => setResolution(option)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: chosen === option }}
-              style={({ pressed }) => [styles.option, chosen === option && styles.optionSelected, pressed && styles.pressed]}
-            >
-              <Txt variant="body">{RESOLUTION_LABEL[option]}</Txt>
-            </Pressable>
-          ))}
-        </Card>
+          <View style={styles.options} accessibilityRole="radiogroup">
+            {options.map((option) => {
+              const selected = chosen === option;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => setResolution(option)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={RESOLUTION_LABEL[option]}
+                  style={({ pressed }) => [styles.option, selected && styles.optionSelected, pressed && styles.pressed]}
+                >
+                  <View style={[styles.mark, selected && styles.markOn]}>{selected ? <View style={styles.markDot} /> : null}</View>
+                  <Txt variant="body" tone="textPrimary" style={[styles.flex, selected && styles.strong]}>
+                    {RESOLUTION_LABEL[option]}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
       ) : null}
 
-      <Card style={styles.summary}>
-        <Txt variant="bodyStrong" tone="textPrimary">
+      <View style={styles.block}>
+        <Txt variant="label" tone="textPrimary">
           Notas finales (opcional)
         </Txt>
         <TextInput
@@ -115,12 +120,16 @@ export default function CloseIncidentScreen() {
           onChangeText={setNote}
           placeholder="Resumen de acciones realizadas"
           placeholderTextColor={color.textMuted}
+          selectionColor={color.thermal}
+          cursorColor={color.slab}
           multiline
           maxLength={1000}
           accessibilityLabel="Notas finales"
-          style={styles.input}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          style={[styles.input, focused && styles.inputFocused]}
         />
-      </Card>
+      </View>
 
       {rejection ? (
         <Notice tone="danger" style={styles.notice}>
@@ -140,19 +149,12 @@ export default function CloseIncidentScreen() {
           detail.status === 'cerrado'
             ? 'Este incidente ya está cerrado.'
             : !canClose
-              ? 'El cierre se habilita cuando el incidente llega a "En sitio" o "Evacuado".'
+              ? 'El cierre se habilita cuando el incidente llega a «En sitio» o «Evacuado».'
               : undefined
         }
-        fullWidth={false}
         style={styles.action}
       />
-      <Button
-        label="Cancelar"
-        kind="ghost"
-        fullWidth={false}
-        onPress={() => router.replace(`/incidente/${detail.folio}/seguimiento`)}
-        style={styles.actionGap}
-      />
+      <Button label="Cancelar" kind="ghost" onPress={() => router.replace(`/incidente/${detail.folio}/seguimiento`)} style={styles.actionGap} />
 
       <Modal visible={confirming} transparent animationType="fade" onRequestClose={() => setConfirming(false)}>
         <Pressable style={styles.backdrop} accessibilityLabel="Cerrar el diálogo" accessibilityRole="button" onPress={() => setConfirming(false)}>
@@ -161,8 +163,8 @@ export default function CloseIncidentScreen() {
               ¿Cerrar {detail.folio}?
             </Txt>
             <Txt variant="support" style={styles.dialogBody}>
-              El caso pasará a «Cerrado» con el resultado «{chosen ? RESOLUTION_LABEL[chosen] : ''}». El visitante verá que
-              la atención terminó.
+              El caso pasará a «Cerrado» con el resultado «{chosen ? RESOLUTION_LABEL[chosen] : ''}». El visitante verá que la
+              atención terminó.
             </Txt>
             <Button label="Sí, cerrar el caso" onPress={() => void confirmClose()} style={styles.dialogAction} />
             <Button label="Volver" kind="secondary" onPress={() => setConfirming(false)} style={styles.dialogActionGap} />
@@ -174,43 +176,50 @@ export default function CloseIncidentScreen() {
 }
 
 const styles = StyleSheet.create({
-  headline: { marginTop: 10 },
-  headlineBody: { marginTop: 6 },
-  summary: { marginTop: space.md },
+  flex: { flex: 1 },
+  strong: { fontWeight: '600' },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingBottom: space.md },
+  block: { paddingVertical: space.md, borderTopWidth: 1, borderTopColor: color.border },
+  options: { marginTop: 8, gap: 8 },
   option: {
-    minHeight: minTouchTarget,
-    justifyContent: 'center',
-    borderRadius: radius.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: minTouchTarget + 4,
     borderWidth: 1,
-    borderColor: color.border,
+    borderColor: color.divider,
+    backgroundColor: color.surface,
     paddingHorizontal: 12,
-    marginTop: 8,
   },
-  optionSelected: { borderColor: color.primary, backgroundColor: color.surfaceSoft },
+  optionSelected: { borderColor: color.slab, backgroundColor: color.surfaceSoft },
+  mark: { width: 18, height: 18, borderWidth: 1.75, borderColor: color.textSecondary, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] },
+  markOn: { borderColor: color.slab },
+  markDot: { width: 8, height: 8, backgroundColor: color.slab },
   input: {
     marginTop: 10,
-    minHeight: 72,
+    minHeight: 96,
     textAlignVertical: 'top',
-    borderRadius: radius.sm,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.border,
+    backgroundColor: color.surface,
     padding: 12,
     color: color.textBody,
-    ...typography.body,
+    ...resolveFont(typography.body),
   },
+  inputFocused: { borderColor: color.slab },
   notice: { marginTop: space.md },
-  action: { marginTop: space.md },
-  actionGap: { marginTop: 8 },
+  action: { marginTop: space.lg },
+  actionGap: { marginTop: 10 },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(16, 45, 88, 0.45)',
+    backgroundColor: 'rgba(19, 20, 22, 0.55)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: space.lg,
   },
-  dialog: { width: '100%', maxWidth: 360, backgroundColor: color.surface, borderRadius: radius.lg, padding: space.lg },
+  dialog: { width: '100%', maxWidth: 360, backgroundColor: color.surface, padding: space.lg },
   dialogBody: { marginTop: 10 },
   dialogAction: { marginTop: space.lg },
   dialogActionGap: { marginTop: 10 },
-  pressed: { opacity: 0.8 },
+  pressed: { opacity: 0.85 },
 });

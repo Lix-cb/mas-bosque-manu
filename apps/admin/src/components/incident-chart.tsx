@@ -5,16 +5,11 @@ import { Button, Tag } from './ui';
 import styles from './incident-chart.module.css';
 
 /**
- * "Incidentes por periodo" bar chart (A02 and A07).
- *
- * A single series, so the title names it and there is no legend. Bar shade encodes
- * magnitude (light to dark purple), as in the mockup. The lightest shade is below
- * 3:1 contrast, so the "Ver tabla" view gives the exact values without relying on
- * color.
+ * "Incidentes por periodo" bar chart (A02 and A07). A single series in ink, so the
+ * title names it and there is no legend; the height carries the magnitude and the
+ * value of the hovered or focused month is written above its bar. "Ver tabla" gives
+ * every exact value.
  */
-
-const RAMP = ['#B6A9EC', '#8E77D9', '#6437B5'] as const;
-
 export function IncidentChart({
   data,
   title = 'Incidentes por periodo',
@@ -28,18 +23,13 @@ export function IncidentChart({
   const [hovered, setHovered] = useState<string | null>(null);
 
   const max = Math.max(...data.map((point) => point.value), 1);
-  const toneFor = (value: number) => {
-    const ratio = value / max;
-    if (ratio >= 0.78) return RAMP[2];
-    if (ratio >= 0.5) return RAMP[1];
-    return RAMP[0];
-  };
+  const latest = data[data.length - 1]?.label ?? null;
 
   return (
     <div>
       <div className={styles.head}>
         <h2 className={styles.title}>{title}</h2>
-        {showDemoTag ? <Tag tone="info">Prueba local</Tag> : null}
+        {showDemoTag ? <Tag tone="warning">Prueba local</Tag> : null}
         <Button kind="ghost" onClick={() => setShowTable((value) => !value)}>
           {showTable ? 'Ver gráfico' : 'Ver tabla'}
         </Button>
@@ -57,10 +47,7 @@ export function IncidentChart({
           <tbody>
             {data.map((point) => (
               <tr key={point.key ?? point.label}>
-                <th scope="row">
-                  <span className={styles.swatch} style={{ background: toneFor(point.value) }} aria-hidden />
-                  {point.label}
-                </th>
+                <th scope="row">{point.label}</th>
                 <td>{point.value}</td>
               </tr>
             ))}
@@ -70,7 +57,8 @@ export function IncidentChart({
         <div className={styles.wrapper}>
           <div className={styles.plot}>
             {data.map((point) => {
-              const height = Math.max((point.value / max) * 100, 6);
+              const height = point.value === 0 ? 0 : Math.max((point.value / max) * 100, 4);
+              const active = hovered === point.label;
               return (
                 <button
                   key={point.key ?? point.label}
@@ -82,16 +70,16 @@ export function IncidentChart({
                   onBlur={() => setHovered(null)}
                   aria-label={`${point.label}: ${point.value} incidentes`}
                 >
-                  {hovered === point.label ? (
-                    <span className={styles.tooltip} role="tooltip">
-                      {point.label} · {point.value} incidentes
+                  <span className={styles.barArea}>
+                    <span className={`${styles.value} ${active ? styles.valueActive : ''}`} style={{ bottom: `${height}%` }} aria-hidden>
+                      {point.value}
                     </span>
-                  ) : null}
-                  <span
-                    className={styles.bar}
-                    style={{ height: `${height}%`, background: toneFor(point.value) }}
-                    aria-hidden
-                  />
+                    <span
+                      className={`${styles.bar} ${point.label === latest ? styles.barLatest : ''} ${active ? styles.barActive : ''}`}
+                      style={{ height: `${height}%` }}
+                      aria-hidden
+                    />
+                  </span>
                   <span className={styles.axisLabel}>{point.label}</span>
                 </button>
               );
@@ -100,10 +88,7 @@ export function IncidentChart({
         </div>
       )}
 
-      <p className={styles.footnote}>
-        Conteo de incidentes registrados en la base de datos. El tono indica la magnitud;
-        los valores exactos están en la vista de tabla.
-      </p>
+      <p className={styles.footnote}>Incidentes registrados en la base de datos. El último periodo, con contorno, llega hasta hoy.</p>
     </div>
   );
 }

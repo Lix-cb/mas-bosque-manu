@@ -107,14 +107,17 @@ captured by the team is kept.
    `apps/api/db/migrations/001_initial_schema.sql`.
 3. With the same database selected → *Importar* →
    `apps/api/db/migrations/002_geo_coordinates.sql`.
-4. With the same database selected → *Importar* → `apps/api/db/seed/seed.sql`.
+4. With the same database selected → *Importar* →
+   `apps/api/db/migrations/003_map_updates.sql`.
+5. With the same database selected → *Importar* → `apps/api/db/seed/seed.sql`.
 
-Importing `00_create_database.sql`, `001` and the seed again is safe. Import `002` only
-once: if it is already applied, phpMyAdmin reports a duplicate column and changes
+Importing `00_create_database.sql`, `001`, `003` and the seed again is safe. Import `002`
+only once: if it is already applied, phpMyAdmin reports a duplicate column and changes
 nothing. `npm run preflight` tells you whether a migration is missing.
 
-**Database that already exists** (created before the maps were added): run
-`npm run db:migrate`, or import only `002_geo_coordinates.sql`. Existing data is kept.
+**Database that already exists:** run `npm run db:migrate` (or `npm run db:setup`). It
+applies only the migrations the database lacks, for example `003_map_updates` (new kinds
+of points and the publication date of each visitor download), and keeps every row.
 
 ### 4. Start the API
 
@@ -328,7 +331,7 @@ free, and no account or API key. See
 | Base map in the APKs (roads, paths, water, vegetation, places) | `apps/{visitor,rescuer}/assets/map/la-primavera.pmtiles`: an extract of the [Protomaps](https://protomaps.com) basemap, OpenStreetMap data (ODbL), packed in the APK | **Shown**, also in airplane mode and without the server |
 | Base map in Expo Go, the web build and the admin panel | OpenStreetMap tile servers | Not shown; the app says so |
 | Forest boundary and paths | `apps/api/db/geo/la-primavera.geojson`, extracted from OpenStreetMap (ODbL) | Shown: the visitor and rescuer apps store it on the phone |
-| Kits, signs, trails | Coordinates entered by the admin in *Mapas y puntos* | Shown (part of the visitor's content download) |
+| Trails, places (kits, aid points, risk zones, accesses, viewpoints, geographic references) and signs | Added and placed by the admin in *Mapas y puntos* | Shown (both phone apps keep the published copy) |
 | Visitor position | Phone GPS, only after the visitor allows it | Shown (GPS needs no network) |
 
 - **Offline base map.** About 5.3 MB covering the forest plus about 6 km around it
@@ -342,10 +345,32 @@ free, and no account or API key. See
   about 7 MB downloaded). It reads only the needed tiles of the latest Protomaps daily
   build (`npm run geo:basemap -- 20261127` picks a given day), checks every tile against
   the source and writes the file into both phone apps. Then rebuild the APKs.
-- **Placing a point:** in the panel, *Mapas y puntos* → edit a place or sign → click the
-  map (or type latitude and longitude) → *Guardar*. Only enter positions checked in the
-  field; the API rejects coordinates far from the forest. Published points reach
-  the visitor's phone with the next content update.
+- **Managing the map (panel → *Mapas y puntos*).** Pick the layer the visitor sees
+  in its selectors (*Rutas*, *Lugares*, *Señales*), then:
+  - *Añadir en el mapa* → click where the record goes → fill in the form. Places can be
+    a medical kit, aid point, risk zone, access, viewpoint, geographic reference or other.
+    *Añadir punto* does the same without clicking the map first.
+  - Click a marker (or *Ver* in the list) to *Editar*, *Publicar*, *Retirar* or
+    *Eliminar* it. A record mentioned by incidents can only be retired, so their history
+    keeps it.
+  - New records start as drafts, which visitors never receive. *Publicar cambios*
+    publishes every draft at once; editing or deleting a published record changes the
+    visitor download right away.
+  - Only enter positions checked in the field; the API rejects coordinates far from the
+    forest.
+- **How visitors get the updates.** The visitor downloads the forest information once
+  while connected to the park network (*Preparar mapa*). Afterwards, whenever the app is
+  open and reaches the server, it checks the published version every ~20 s; when it
+  changes, the phone downloads the new copy, keeps it for offline use and shows
+  *Mapa actualizado* with what changed (new, edited, removed; risk zones first) and when
+  the park published it. Home and the map show the date of the information the phone
+  has. Updating points never requires a new APK. Phones that are not connected keep the
+  copy they have, and the notice appears the next time they reach the server.
+- **The rescuer app gets the same points.** It downloads the published references the
+  same way (every ~15 s while connected, also before signing in), keeps them for offline
+  use, draws them on the *Mapa* tab and on each incident map (smaller pins under the
+  incidents, with a legend; tap one for its details, such as a kit's stock), and shows
+  *Mapa actualizado* in the inbox and on the map.
 - **The paths are OpenStreetMap data, not validated by Más Bosque Manu.** They are not
   official evacuation routes. The attribution "© OpenStreetMap contributors" is shown
   on every map and must stay.

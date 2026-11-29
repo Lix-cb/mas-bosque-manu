@@ -3,19 +3,20 @@ import { useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LogoMark } from '@/components/brand';
 import { Button } from '@/components/buttons';
 import { Badge, Notice } from '@/components/feedback';
-import { TopBar } from '@/components/layout';
+import { TestModeBar, TopBar } from '@/components/layout';
 import { Card, Divider } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
 import { STATUS_SHORT, formatDate, formatTime, requestLabel, timeAgo } from '@/data/report-presentation';
 import { useAppState } from '@/hooks/use-app-state';
 import { automaticServerUrl, isValidServerUrl } from '@/services/server';
 import { needsDelivery, type OutboxRecord } from '@/services/sos-outbox';
-import { color, minTouchTarget, radius, screenPadding, space, typography } from '@/constants/theme';
+import { color, minTouchTarget, resolveFont, screenPadding, space, typography } from '@/constants/theme';
 
 /**
- * Test settings, opened from the amber strip. Not part of the Figma board: it is
+ * Test settings, opened from the sulfur strip. Not part of the Figma board: it is
  * where the team sets the laptop address for the field test and checks what is
  * stored on the phone. Nothing here simulates a result.
  */
@@ -79,6 +80,7 @@ export default function TestSettingsScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <TestModeBar />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: space.xxl + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
@@ -97,7 +99,7 @@ export default function TestSettingsScreen() {
           <Txt variant="caption" style={styles.hint}>
             {app.serverUrlIsCustom
               ? 'Escrita a mano en este teléfono.'
-              : `Automática: ${automaticServerUrl()} (la laptop que ejecuta Expo, puerto 4000).`}
+              : `Automática: ${automaticServerUrl()}, el servidor del proyecto en el puerto 4000.`}
           </Txt>
           <TextInput
             value={draftUrl}
@@ -107,6 +109,8 @@ export default function TestSettingsScreen() {
             keyboardType="url"
             placeholder="http://192.168.1.20:4000"
             placeholderTextColor={color.textMuted}
+            selectionColor={color.thermal}
+            cursorColor={color.slab}
             accessibilityLabel="Dirección del servidor"
             style={styles.input}
           />
@@ -131,7 +135,7 @@ export default function TestSettingsScreen() {
                 !health
                   ? 'Sin comprobar'
                   : health.state === 'disponible'
-                    ? `Disponible · ${health.latencyMs} ms`
+                    ? `Disponible, ${health.latencyMs} ms`
                     : health.state === 'sin_base_de_datos'
                       ? 'API sin base de datos'
                       : 'Sin conexión'
@@ -177,7 +181,7 @@ export default function TestSettingsScreen() {
             label="Última lectura"
             value={
               app.bestLocation
-                ? `±${Math.round(app.bestLocation.accuracyM ?? 0)} m · ${timeAgo(app.bestLocation.capturedAt)}`
+                ? `±${Math.round(app.bestLocation.accuracyM ?? 0)} m, ${timeAgo(app.bestLocation.capturedAt)}`
                 : app.fix.status === 'buscando'
                   ? 'Buscando…'
                   : app.fix.status === 'fallo'
@@ -205,11 +209,11 @@ export default function TestSettingsScreen() {
               <InfoLine label="Versión" value={app.stored.pack.version.slice(0, 7)} />
               <InfoLine
                 label="Guardado"
-                value={`${formatDate(app.stored.downloadedAt)} ${formatTime(app.stored.downloadedAt)} (${timeAgo(app.stored.downloadedAt)})`}
+                value={`El ${formatDate(app.stored.downloadedAt)} a las ${formatTime(app.stored.downloadedAt)} (${timeAgo(app.stored.downloadedAt)})`}
               />
               <InfoLine
                 label="Incluye"
-                value={`${app.stored.pack.trails.length} rutas · ${app.stored.pack.points.length} puntos · ${app.stored.pack.tips.length} consejos`}
+                value={`${app.stored.pack.trails.length} rutas, ${app.stored.pack.points.length} puntos y ${app.stored.pack.tips.length} consejos`}
               />
             </>
           ) : (
@@ -253,6 +257,16 @@ export default function TestSettingsScreen() {
         </Card>
 
         <Button label="Restablecer este teléfono" kind="secondary" onPress={confirmReset} style={styles.reset} />
+
+        <View style={styles.about}>
+          <LogoMark size={112} />
+          <View style={styles.flex}>
+            <Txt variant="bodyStrong">Más Bosque Manu</Txt>
+            <Txt variant="caption">
+              Proyecto de estudiantes de Ingeniería en Tecnologías Computacionales del Tecnológico de Monterrey.
+            </Txt>
+          </View>
+        </View>
       </ScrollView>
     </View>
   );
@@ -292,8 +306,7 @@ function RecordLine({ record, last }: { record: OutboxRecord; last: boolean }) {
       <View style={styles.flex}>
         <Txt variant="bodyStrong">{requestLabel(record)}</Txt>
         <Txt variant="caption">
-          Creada {formatDate(record.createdAt)} {formatTime(record.createdAt)} · {record.attempts}{' '}
-          {record.attempts === 1 ? 'intento' : 'intentos'}
+          {`Creada el ${formatDate(record.createdAt)} a las ${formatTime(record.createdAt)}, ${record.attempts} ${record.attempts === 1 ? 'intento' : 'intentos'}`}
         </Txt>
       </View>
       <Badge label={status} tone={record.report ? 'success' : 'warning'} />
@@ -309,13 +322,12 @@ const styles = StyleSheet.create({
   input: {
     marginTop: 10,
     minHeight: minTouchTarget,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.border,
     backgroundColor: color.surface,
     paddingHorizontal: 14,
     color: color.textPrimary,
-    ...typography.body,
+    ...resolveFont(typography.body),
   },
   row: { flexDirection: 'row', gap: space.sm, marginTop: 12 },
   flex: { flex: 1 },
@@ -327,4 +339,13 @@ const styles = StyleSheet.create({
   record: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 10 },
   recordBorder: { borderBottomWidth: 1, borderBottomColor: color.border },
   reset: { marginTop: space.lg },
+  about: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    marginTop: space.xl,
+    paddingTop: space.lg,
+    borderTopWidth: 1,
+    borderTopColor: color.border,
+  },
 });

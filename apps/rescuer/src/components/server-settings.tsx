@@ -5,11 +5,11 @@ import { Button, Card, Tag, Txt } from '@/components/ui';
 import { formatTime } from '@/constants/format';
 import { useAppState } from '@/hooks/use-app-state';
 import { automaticServerUrl, isValidServerUrl } from '@/services/server';
-import { color, minTouchTarget, radius, space, typography } from '@/constants/theme';
+import { color, minTouchTarget, resolveFont, space, typography } from '@/constants/theme';
 
 /**
  * Address of the API for the field test (R01 and Perfil). By default it is the
- * laptop running Expo, on port 4000.
+ * project's server on port 4000.
  */
 export function ServerSettings() {
   const { serverUrl, serverUrlIsCustom, setServerUrl, health, checkServerNow } = useAppState();
@@ -46,7 +46,7 @@ export function ServerSettings() {
             !health
               ? 'Sin comprobar'
               : health.state === 'disponible'
-                ? `Disponible · ${health.latencyMs} ms`
+                ? `Disponible, ${health.latencyMs} ms`
                 : health.state === 'sin_base_de_datos'
                   ? 'Sin base de datos'
                   : 'Sin conexión'
@@ -65,11 +65,13 @@ export function ServerSettings() {
         keyboardType="url"
         placeholder="http://192.168.1.20:4000"
         placeholderTextColor={color.textMuted}
+        selectionColor={color.thermal}
+        cursorColor={color.slab}
         accessibilityLabel="Dirección del servidor"
         style={styles.input}
       />
       {error ? (
-        <Txt variant="caption" tone="danger" style={styles.hint}>
+        <Txt variant="caption" tone="dangerText" style={styles.hint}>
           {error}
         </Txt>
       ) : null}
@@ -99,8 +101,8 @@ export function ServerSettings() {
         style={styles.gap}
       />
       <Txt variant="caption" tone="textMuted" style={styles.hint}>
-        Teléfono y laptop deben estar en la misma red Wi-Fi, con la API encendida y el puerto 4000
-        permitido en el firewall de Windows (red privada).
+        El teléfono y el servidor deben estar en la misma red Wi-Fi, con la API encendida y el
+        puerto 4000 permitido en el firewall de Windows (red privada).
       </Txt>
     </Card>
   );
@@ -114,12 +116,12 @@ const styles = StyleSheet.create({
   input: {
     marginTop: 10,
     minHeight: minTouchTarget,
-    borderRadius: radius.sm,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.border,
+    backgroundColor: color.surface,
     paddingHorizontal: 12,
     color: color.textBody,
-    ...typography.body,
+    ...resolveFont(typography.body),
   },
   row: { flexDirection: 'row', gap: space.sm, marginTop: 12 },
   gap: { marginTop: 10 },

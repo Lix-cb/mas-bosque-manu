@@ -28,11 +28,17 @@ export type PackKit = {
   lastCheckedAt: string | null;
 };
 
+/**
+ * Kinds of points the admin can publish. A kind added later on the server still shows
+ * (as "Lugar") in an app that does not know it yet.
+ */
+export type PointKind = 'kit' | 'auxilio' | 'riesgo' | 'acceso' | 'mirador' | 'referencia' | 'otro' | 'senal';
+
 export type PackPoint = {
   id: string;
   trailId: string | null;
   category: 'lugar' | 'senal';
-  kind: 'kit' | 'mirador' | 'acceso' | 'senal' | 'otro';
+  kind: PointKind;
   name: string;
   summary: string;
   description: string;
@@ -56,6 +62,8 @@ export type PackTip = {
 export type ContentPack = {
   version: string;
   generatedAt: string;
+  /** When the park published this version. Absent in copies saved before it existed. */
+  publishedAt?: string | null;
   plan: { kind: 'esquematico'; label: string; source: string };
   /** OpenStreetMap paths and boundary (GeoJSON, ODbL). Absent in copies saved before maps existed. */
   geo?: GeoLayer | null;
@@ -117,15 +125,27 @@ export async function fetchContentPack(baseUrl: string, signal?: AbortSignal): P
   return body;
 }
 
-export async function fetchPackVersion(baseUrl: string): Promise<string | null> {
+export type PackVersion = { version: string; publishedAt: string | null };
+
+/** Version published on the server, or null if it cannot be reached. */
+export async function fetchPackVersion(baseUrl: string): Promise<PackVersion | null> {
   try {
     const body = (await getJson(`${baseUrl}/api/v1/public/content-pack/version`, undefined, 5_000)) as {
       version?: unknown;
+      publishedAt?: unknown;
     };
-    return typeof body.version === 'string' ? body.version : null;
+    if (typeof body.version !== 'string') return null;
+    return { version: body.version, publishedAt: typeof body.publishedAt === 'string' ? body.publishedAt : null };
   } catch {
     return null;
   }
+}
+
+/** When the information was last updated: the park's publication date, or the download date. */
+export function lastUpdated(stored: StoredPack): { at: string; isPublication: boolean } {
+  return stored.pack.publishedAt
+    ? { at: stored.pack.publishedAt, isPublication: true }
+    : { at: stored.downloadedAt, isPublication: false };
 }
 
 /** One searchable entry of the local catalog (V07, V11). */
@@ -149,11 +169,19 @@ export type CatalogEntry = {
 const KIND_LABEL: Record<CatalogEntry['kind'], string> = {
   ruta: 'Ruta',
   kit: 'Kit médico',
-  mirador: 'Mirador',
+  auxilio: 'Punto de auxilio',
+  riesgo: 'Zona de riesgo',
   acceso: 'Acceso',
+  mirador: 'Mirador',
+  referencia: 'Referencia geográfica',
   senal: 'Señal',
   otro: 'Lugar',
 };
+
+/** Label of a kind; unknown kinds (published after this version of the app) read "Lugar". */
+export function kindLabel(kind: string): string {
+  return KIND_LABEL[kind as CatalogEntry['kind']] ?? 'Lugar';
+}
 
 export function buildCatalog(pack: ContentPack | null | undefined): CatalogEntry[] {
   if (!pack) return [];
@@ -182,7 +210,7 @@ export function buildCatalog(pack: ContentPack | null | undefined): CatalogEntry
     name: point.name,
     detail: point.summary,
     description: point.description,
-    badge: `${KIND_LABEL[point.kind]} · Referencia local`,
+    badge: `${kindLabel(point.kind)} · Referencia local`,
     mapX: point.mapX,
     mapY: point.mapY,
     lat: point.latitude ?? null,

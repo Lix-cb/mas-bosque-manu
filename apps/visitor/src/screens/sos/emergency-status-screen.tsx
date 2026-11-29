@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/buttons';
 import { Badge, Notice } from '@/components/feedback';
@@ -10,7 +10,7 @@ import { Txt } from '@/components/typography';
 import { formatDate, formatTime, presentReport, requestLabel, timeAgo } from '@/data/report-presentation';
 import { useAppState } from '@/hooks/use-app-state';
 import { needsDelivery } from '@/services/sos-outbox';
-import { color, space } from '@/constants/theme';
+import { color, space, tabular } from '@/constants/theme';
 
 import { backToHome, shownConfirmations, shownErrors } from './navigation';
 
@@ -62,6 +62,8 @@ export default function EmergencyStatusScreen() {
 
   const view = presentReport(activeRecord);
   const lastCheck = activeRecord.reportCheckedAt ?? activeRecord.lastAttemptAt;
+  const pending = needsDelivery(activeRecord);
+  const attempts = `${activeRecord.attempts} ${activeRecord.attempts === 1 ? 'intento' : 'intentos'}`;
 
   const retry = async () => {
     setRetrying(true);
@@ -78,28 +80,35 @@ export default function EmergencyStatusScreen() {
 
       <Badge label={view.badgeLabel} tone={view.badgeTone} />
 
-      <Txt variant="display" style={styles.title}>
+      <Txt variant="display" accessibilityRole="header" style={styles.title}>
         {view.title}
       </Txt>
 
-      <Txt variant="body" style={styles.meta}>
-        {requestLabel(activeRecord)} · Creada el {formatDate(activeRecord.createdAt)}, {formatTime(activeRecord.createdAt)}
-      </Txt>
-      <Txt variant="body" style={styles.metaLine}>
-        {delivered
-          ? `Última consulta al servidor: ${formatTime(lastCheck)} (${timeAgo(lastCheck)})`
-          : lastCheck
-            ? `Último intento de envío: ${formatTime(lastCheck)} · ${activeRecord.attempts} ${activeRecord.attempts === 1 ? 'intento' : 'intentos'}`
-            : 'Enviando por primera vez…'}
-      </Txt>
+      <View style={styles.meta}>
+        <Txt variant="label" style={tabular}>
+          {requestLabel(activeRecord)}
+        </Txt>
+        <Txt variant="support" style={tabular}>
+          {`Creada el ${formatDate(activeRecord.createdAt)} a las ${formatTime(activeRecord.createdAt)}`}
+        </Txt>
+        <Txt variant="support" style={tabular}>
+          {delivered
+            ? `Última consulta al servidor a las ${formatTime(lastCheck)} (${timeAgo(lastCheck)})`
+            : lastCheck
+              ? `Último intento de envío a las ${formatTime(lastCheck)}, ${attempts}`
+              : 'Enviando por primera vez…'}
+        </Txt>
+      </View>
 
-      <CycleList cycle={view.cycle} />
+      <View style={styles.cycle}>
+        <CycleList cycle={view.cycle} />
+      </View>
 
       <Notice tone={view.notice.tone} style={styles.notice}>
         {view.notice.text}
       </Notice>
 
-      {needsDelivery(activeRecord) ? (
+      {pending ? (
         <Button
           label={retrying ? 'Reintentando…' : 'Reintentar envío'}
           onPress={() => void retry()}
@@ -108,22 +117,17 @@ export default function EmergencyStatusScreen() {
         />
       ) : null}
 
-      <Button label="Ver mapa" kind={needsDelivery(activeRecord) ? 'secondary' : 'primary'} onPress={() => router.push('/(tabs)/mapa')} />
-      <Button
-        label="Ver consejos"
-        kind="secondary"
-        onPress={() => router.push('/(tabs)/consejos')}
-        style={styles.secondary}
-      />
+      <Button label="Ver mapa" kind={pending ? 'secondary' : 'primary'} onPress={() => router.push('/(tabs)/mapa')} />
+      <Button label="Ver consejos" kind="secondary" onPress={() => router.push('/(tabs)/consejos')} style={styles.secondary} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   title: { marginTop: 12 },
-  meta: { marginTop: 12, color: color.textSecondary },
-  metaLine: { marginBottom: space.md, color: color.textSecondary },
-  notice: { marginTop: space.md, marginBottom: space.md },
+  meta: { marginTop: 12, gap: 2 },
+  cycle: { marginTop: space.lg, paddingVertical: space.md, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.border },
+  notice: { marginTop: space.md, marginBottom: space.lg },
   retry: { marginBottom: 12 },
   secondary: { marginTop: 12 },
 });

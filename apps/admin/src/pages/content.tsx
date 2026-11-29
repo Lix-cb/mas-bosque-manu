@@ -1,9 +1,10 @@
-import { Battery, CloudSun, Droplet, FolderOpen, Map, Plus, ShieldCheck, Signpost, TriangleAlert } from 'lucide-react';
+import { Battery, CloudSun, Droplet, FolderOpen, Map, Plus, ShieldCheck, Signpost, TriangleAlert } from '../components/icons';
 import { useState } from 'react';
 
 import { Button, Card, Field, ListRow, Modal, Notice, PageHead, Tag, type TagTone } from '../components/ui';
 import { fieldStyles } from '../components/ui-styles';
 import { formatDateTime } from '../constants/incident-status';
+import { asSentences } from '../constants/text';
 import { useApi } from '../hooks/use-api';
 import { useSession } from '../hooks/use-session';
 import type { ContentIcon, Publication, SafetyContent } from '../types/models';
@@ -87,10 +88,10 @@ export function ContentPage() {
             <ListRow
               key={item.id}
               icon={<Icon size={19} />}
-              title={`${item.title}${item.placement === 'destacado' ? ' · destacado' : ''}`}
-              detail={`${item.summary || 'Sin resumen'} · versión ${item.revision} · editado ${formatDateTime(item.updatedAt)}${
+              title={`${item.title}${item.placement === 'destacado' ? ' (destacado)' : ''}`}
+              detail={`${item.summary ? asSentences(item.summary) : 'Sin resumen'}. Versión ${item.revision}, editada el ${formatDateTime(item.updatedAt)}${
                 item.updatedBy ? ` por ${item.updatedBy}` : ''
-              }`}
+              }.`}
               right={
                 <div className={styles.inlineActions}>
                   <Tag tone={STATUS_TONE[item.status]}>{STATUS_LABEL[item.status]}</Tag>

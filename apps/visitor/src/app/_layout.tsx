@@ -1,15 +1,30 @@
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppStateProvider } from '@/context/app-state';
-import { color } from '@/constants/theme';
+import { color, fontFiles } from '@/constants/theme';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /**
  * Root navigator of the visitor app. The app state provider wraps every screen.
- * The design only defines a light theme, so the status bar is always dark.
+ * The splash stays up while the bundled fonts load; if they fail to load the app opens
+ * anyway with the system font, so nothing ever stands between the visitor and SOS.
  */
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
+  const ready = fontsLoaded || fontError !== null;
+
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+
+  if (!ready) return null;
+
   return (
     <SafeAreaProvider>
       <AppStateProvider>

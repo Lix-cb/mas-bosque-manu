@@ -183,7 +183,7 @@ export type NewSos = {
   location: SosLocation | null;
 };
 
-export const APP_VERSION = 'visitante-1.0.0';
+export const APP_VERSION = 'visitante-1.1.0';
 
 export function createRecord(
   input: NewSos,

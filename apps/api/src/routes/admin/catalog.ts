@@ -2,11 +2,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { execute, selectOne, selectRows, withTransaction, type Pool, type RowDataPacket } from '../../db/pool.ts';
-import { badRequest, notFound } from '../../lib/errors.ts';
+import { badRequest, conflict, notFound } from '../../lib/errors.ts';
 import { slugify, uniqueSlug } from '../../lib/slug.ts';
 import { mapPosition, optionalText, parse, text } from '../../lib/validation.ts';
 import { audit } from '../../services/audit.ts';
 import { clientIp, getAuth } from '../../services/auth.ts';
+import { POINT_KINDS, buildContentPack, recordContentRelease, type PointKind } from '../../services/content-pack.ts';
 import { isNearForest } from '../../services/geo.ts';
 
 const publication = z.enum(['borrador', 'publicado', 'retirado']);
@@ -52,7 +53,7 @@ const kitSchema = z.object({
 const pointFields = {
   name: text(3, 120),
   category: z.enum(['lugar', 'senal']),
-  kind: z.enum(['kit', 'mirador', 'acceso', 'senal', 'otro']),
+  kind: z.enum(POINT_KINDS),
   summary: optionalText(200),
   description: optionalText(4000),
   trailId: z.string().trim().max(60).nullish().transform((value) => value || null),
@@ -66,6 +67,18 @@ const pointFields = {
 
 const createPointSchema = z.object({ ...pointFields, status: publication.default('borrador') });
 const updatePointSchema = z.object(pointFields).partial();
+
+// Drafts chosen in the panel's confirmation; ids published meanwhile are skipped.
+const publishDraftsSchema = z.object({
+  trails: z.array(z.string().trim().min(1).max(60)).max(200).default([]),
+  points: z.array(z.string().trim().min(1).max(60)).max(500).default([]),
+});
+
+/** A sign belongs to the "Señales" layer and only a sign does. */
+function checkKind(category: 'lugar' | 'senal', kind: PointKind): void {
+  if (category === 'senal' && kind !== 'senal') throw badRequest('Una señal debe ser de tipo «señal».');
+  if (category === 'lugar' && kind === 'senal') throw badRequest('Las señales van en la capa «Señales».');
+}
 
 type TrailRow = RowDataPacket & {
   id: string;
@@ -89,7 +102,7 @@ type PointRow = RowDataPacket & {
   id: string;
   trail_id: string | null;
   category: 'lugar' | 'senal';
-  kind: 'kit' | 'mirador' | 'acceso' | 'senal' | 'otro';
+  kind: PointKind;
   name: string;
   summary: string;
   description: string;
@@ -201,7 +214,13 @@ export function catalogRouter(db: Pool): Router {
       db,
       `${POINT_SELECT} ORDER BY p.status = 'retirado', p.category, p.sort_order, p.name`,
     );
-    res.json({ trails: trails.map(toTrail), points: points.map(toPoint) });
+    // What the visitor app downloads right now.
+    const pack = await buildContentPack(db);
+    res.json({
+      trails: trails.map(toTrail),
+      points: points.map(toPoint),
+      release: { version: pack.version, publishedAt: pack.publishedAt },
+    });
   });
 
   router.post('/trails', async (req, res) => {
@@ -231,7 +250,8 @@ export function catalogRouter(db: Pool): Router {
       ],
     );
     await audit(db, { actorStaffId: actor.id, action: 'ruta.alta', entityType: 'trail', entityId: id, detail: input.name, ip: clientIp(req) });
-    res.status(201).json({ trail: await loadTrail(id) });
+    const release = await recordContentRelease(db, actor.id);
+    res.status(201).json({ trail: await loadTrail(id), release });
   });
 
   router.patch('/trails/:id', async (req, res) => {
@@ -272,14 +292,32 @@ export function catalogRouter(db: Pool): Router {
       detail: current.name,
       ip: clientIp(req),
     });
-    res.json({ trail: await loadTrail(id) });
+    const release = await recordContentRelease(db, actor.id);
+    res.json({ trail: await loadTrail(id), release });
+  });
+
+  // Points that mention the trail stay, without a trail (the foreign key sets it to NULL).
+  router.delete('/trails/:id', async (req, res) => {
+    const { actor } = getAuth(res);
+    const id = idParam(req.params.id);
+    const current = await loadTrail(id);
+    if (current.incidentCount > 0) {
+      throw conflict(
+        'TRAIL_IN_USE',
+        `«${current.name}» aparece en ${current.incidentCount} incidentes. Retírala para quitarla del mapa sin perder ese historial.`,
+      );
+    }
+    await execute(db, 'DELETE FROM trails WHERE id = ?', [id]);
+    await audit(db, { actorStaffId: actor.id, action: 'ruta.eliminada', entityType: 'trail', entityId: id, detail: current.name, ip: clientIp(req) });
+    const release = await recordContentRelease(db, actor.id);
+    res.json({ deleted: id, release });
   });
 
   router.post('/points', async (req, res) => {
     const { actor } = getAuth(res);
     const input = parse(createPointSchema, req.body);
     if (input.kind === 'kit' && !input.kit) throw badRequest('Describe el contenido del kit.');
-    if (input.category === 'senal' && input.kind !== 'senal') throw badRequest('Una señal debe ser de tipo «señal».');
+    checkKind(input.category, input.kind);
     await assertTrail(input.trailId);
     checkCoordinates(input.latitude, input.longitude);
 
@@ -316,7 +354,8 @@ export function catalogRouter(db: Pool): Router {
       }
     });
     await audit(db, { actorStaffId: actor.id, action: 'punto.alta', entityType: 'point', entityId: id, detail: input.name, ip: clientIp(req) });
-    res.status(201).json({ point: await loadPoint(id) });
+    const release = await recordContentRelease(db, actor.id);
+    res.status(201).json({ point: await loadPoint(id), release });
   });
 
   router.patch('/points/:id', async (req, res) => {
@@ -326,7 +365,7 @@ export function catalogRouter(db: Pool): Router {
     const current = await loadPoint(id);
     const kind = input.kind ?? current.kind;
     const category = input.category ?? current.category;
-    if (category === 'senal' && kind !== 'senal') throw badRequest('Una señal debe ser de tipo «señal».');
+    checkKind(category, kind);
     if (input.trailId !== undefined) await assertTrail(input.trailId);
     if (kind === 'kit' && !current.kit && !input.kit) throw badRequest('Describe el contenido del kit.');
     const nextLat = input.latitude === undefined ? current.latitude : input.latitude;
@@ -376,7 +415,65 @@ export function catalogRouter(db: Pool): Router {
       detail: current.name,
       ip: clientIp(req),
     });
-    res.json({ point: await loadPoint(id) });
+    const release = await recordContentRelease(db, actor.id);
+    res.json({ point: await loadPoint(id), release });
+  });
+
+  // A point mentioned by incidents can only be retired, so their history keeps it.
+  router.delete('/points/:id', async (req, res) => {
+    const { actor } = getAuth(res);
+    const id = idParam(req.params.id);
+    const current = await loadPoint(id);
+    if (current.incidentCount > 0) {
+      throw conflict(
+        'POINT_IN_USE',
+        `«${current.name}» aparece en ${current.incidentCount} incidentes. Retíralo para quitarlo del mapa sin perder ese historial.`,
+      );
+    }
+    // The kit row goes with it (ON DELETE CASCADE).
+    await execute(db, 'DELETE FROM points_of_interest WHERE id = ?', [id]);
+    await audit(db, { actorStaffId: actor.id, action: 'punto.eliminado', entityType: 'point', entityId: id, detail: current.name, ip: clientIp(req) });
+    const release = await recordContentRelease(db, actor.id);
+    res.json({ deleted: id, release });
+  });
+
+  // "Publicar cambios": every draft the admin confirmed becomes visible to visitors at once.
+  router.post('/catalog/publish', async (req, res) => {
+    const { actor } = getAuth(res);
+    const input = parse(publishDraftsSchema, req.body);
+    if (input.trails.length === 0 && input.points.length === 0) throw badRequest('No hay borradores seleccionados.');
+    const published: { type: 'trail' | 'point'; id: string; name: string }[] = [];
+    await withTransaction(db, async (conn) => {
+      for (const [table, type, ids] of [
+        ['trails', 'trail', input.trails],
+        ['points_of_interest', 'point', input.points],
+      ] as const) {
+        if (ids.length === 0) continue;
+        const rows = await selectRows<RowDataPacket & { id: string; name: string }>(
+          conn,
+          `SELECT id, name FROM ${table} WHERE status = 'borrador' AND id IN (?) FOR UPDATE`,
+          [ids],
+        );
+        if (rows.length === 0) continue;
+        await execute(conn, `UPDATE ${table} SET status = 'publicado', updated_by = ? WHERE status = 'borrador' AND id IN (?)`, [
+          actor.id,
+          rows.map((row) => row.id),
+        ]);
+        published.push(...rows.map((row) => ({ type, id: row.id, name: row.name })));
+      }
+    });
+    for (const item of published) {
+      await audit(db, {
+        actorStaffId: actor.id,
+        action: item.type === 'trail' ? 'ruta.publicado' : 'punto.publicado',
+        entityType: item.type,
+        entityId: item.id,
+        detail: item.name,
+        ip: clientIp(req),
+      });
+    }
+    const release = await recordContentRelease(db, actor.id);
+    res.json({ published, release });
   });
 
   return router;

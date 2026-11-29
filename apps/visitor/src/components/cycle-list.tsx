@@ -1,24 +1,29 @@
-import { Feather } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Polygon } from 'react-native-svg';
 
-import { Card } from '@/components/surfaces';
+import { Icon, svgA11y } from '@/components/icon';
 import { Txt } from '@/components/typography';
 import type { ReportView } from '@/data/report-presentation';
-import { color, iconSize, space } from '@/constants/theme';
+import { color, space } from '@/constants/theme';
 
 /**
- * The three rows of V08. A green check means the fact is confirmed (saved on the
- * phone, folio from the server, accepted by a rescuer); the amber arc means it is
- * not confirmed yet.
+ * The three rows of V08. A thermal check means the fact is confirmed (saved on the
+ * phone, folio from the server, accepted by a rescuer); an open sulfur diamond means
+ * it is not confirmed yet. The rule between marks only turns solid once the step
+ * above it is confirmed.
  */
 export function CycleList({ cycle }: { cycle: ReportView['cycle'] }) {
+  const rows = [
+    { title: 'Guardada en este teléfono', ...cycle.device },
+    { title: 'Recibida por el servidor', ...cycle.server },
+    { title: 'Aceptada por un rescatista', ...cycle.rescuer },
+  ];
   return (
-    <Card>
-      <CycleRow title="Guardada en este dispositivo" {...cycle.device} />
-      <CycleRow title="Recibida por el servidor" {...cycle.server} />
-      <CycleRow title="Aceptada por un rescatista" {...cycle.rescuer} last />
-    </Card>
+    <View style={styles.list}>
+      {rows.map((row, index) => (
+        <CycleRow key={row.title} {...row} last={index === rows.length - 1} />
+      ))}
+    </View>
   );
 }
 
@@ -26,53 +31,48 @@ function CycleRow({
   title,
   state,
   detail,
-  last = false,
+  last,
 }: {
   title: string;
   state: 'done' | 'pending';
   detail: string;
-  last?: boolean;
+  last: boolean;
 }) {
+  const done = state === 'done';
   return (
-    <View
-      style={[styles.row, last && styles.rowLast]}
-      accessibilityLabel={`${title}. ${state === 'done' ? 'Confirmado' : 'Pendiente'}. ${detail}`}
-    >
-      {state === 'done' ? (
-        <Feather name="check-circle" size={iconSize.md} color={color.primary} />
-      ) : (
-        <PendingSpiral />
-      )}
-      <View style={styles.text}>
-        <Txt variant="bodyStrong">{title}</Txt>
-        <Txt variant="support">{detail}</Txt>
+    <View style={styles.row} accessibilityLabel={`${title}. ${done ? 'Confirmado' : 'Pendiente'}. ${detail}`}>
+      <View style={styles.rail}>
+        {done ? (
+          <View style={styles.doneMark}>
+            <Icon name="check" size={16} tint={color.surface} weight={2.4} />
+          </View>
+        ) : (
+          <Svg width={24} height={24} viewBox="0 0 24 24" {...svgA11y()}>
+            <Polygon points="12,2 22,12 12,22 2,12" fill={color.warningSurface} stroke={color.sulfurText} strokeWidth={1.75} strokeDasharray="3 2.5" />
+          </Svg>
+        )}
+        {last ? null : <View style={[styles.connector, done ? styles.connectorDone : styles.connectorPending]} />}
+      </View>
+      <View style={[styles.text, !last && styles.textSpaced]}>
+        <Txt variant="bodyStrong" tone={done ? 'textPrimary' : 'textSecondary'}>
+          {title}
+        </Txt>
+        <Txt variant="support" tone={done ? 'textSecondary' : 'warningText'}>
+          {detail}
+        </Txt>
       </View>
     </View>
   );
 }
 
-/** Open arc used as the "not confirmed yet" glyph. */
-function PendingSpiral() {
-  return (
-    <Svg width={iconSize.md} height={iconSize.md} viewBox="0 0 24 24">
-      <Path
-        d="M20 12a8 8 0 1 0-3.2 6.4"
-        stroke={color.warning}
-        strokeWidth={2}
-        strokeLinecap="round"
-        fill="none"
-      />
-    </Svg>
-  );
-}
-
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingBottom: space.md,
-  },
-  rowLast: { paddingBottom: 0 },
-  text: { flex: 1, gap: 2 },
+  list: { paddingVertical: space.xs },
+  row: { flexDirection: 'row', gap: 14 },
+  rail: { width: 24, alignItems: 'center' },
+  doneMark: { width: 24, height: 24, backgroundColor: color.thermal, alignItems: 'center', justifyContent: 'center' },
+  connector: { flex: 1, width: 2, marginVertical: 4, minHeight: 18 },
+  connectorDone: { backgroundColor: color.thermal },
+  connectorPending: { backgroundColor: color.border },
+  text: { flex: 1, gap: 2, paddingTop: 1 },
+  textSpaced: { paddingBottom: space.md },
 });

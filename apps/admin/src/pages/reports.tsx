@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Download, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, Clock, Download, TriangleAlert } from '../components/icons';
 import { useState } from 'react';
 
 import { IncidentChart } from '../components/incident-chart';
@@ -93,7 +93,7 @@ export function ReportsPage() {
       </div>
 
       <Card>
-        <IncidentChart data={data?.series ?? []} title={`Incidentes por periodo · ${RANGE_LABEL[range]}`} showDemoTag={false} />
+        <IncidentChart data={data?.series ?? []} title={`Incidentes por periodo, ${RANGE_LABEL[range].toLocaleLowerCase('es-MX')}`} showDemoTag={false} />
       </Card>
 
       {data && data.byCategory.length > 0 ? (

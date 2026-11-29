@@ -1,48 +1,95 @@
 /**
- * Design tokens for the admin panel, taken from frames A01–A09 of the Figma board.
+ * Design tokens of the administration panel. The materials of Bosque La Primavera:
+ * pale jal (pumice) for every surface, an obsidian rail for navigation, lava for the
+ * incident that needs a team now, sulfur for what is pending and for the local test,
+ * and the turquoise of the hot springs for what is confirmed.
  */
 
+/* Geologica (SIL Open Font License) with its weight and sharpness (SHRP) axes. */
+@font-face {
+  font-family: 'Geologica';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./assets/fonts/geologica-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Geologica';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./assets/fonts/geologica-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
-  /* Brand */
-  --admin: #6437b5;
-  --admin-deep: #45247c;
-  --admin-sidebar: #271747;
-  --admin-sidebar-hover: #382458;
-  --admin-soft: #f1ebfc;
+  /* Materials */
+  --jal: #e5e3de;
+  --jal-light: #f1f0ec;
+  --jal-deep: #d4d1c9;
+  --jal-line: #c4c0b6;
+  --obsidian: #131416;
+  --obsidian-raised: #22252a;
+  --obsidian-line: #3a3d43;
+  --on-obsidian: #ecebe7;
+  --on-obsidian-muted: #abaca8;
+  --ink: #18191b;
+  --ink-2: #46484c;
+  --ink-3: #5a5c60;
+  --lava: #cf3519;
+  --lava-pressed: #ad2911;
+  --lava-text: #a92911;
+  --lava-tint: #edd6ce;
+  --on-lava: #ffffff;
+  --on-lava-muted: #fbe2db;
+  --sulfur: #e8b908;
+  --sulfur-text: #6e5500;
+  --sulfur-tint: #f0e3ae;
+  --thermal: #0b6b5f;
+  --thermal-bright: #34c3ad;
+  --thermal-tint: #d5e0db;
 
-  /* Surfaces */
-  --bg: #f6f7fb;
-  --surface: #ffffff;
-  --surface-muted: #f7f7fa;
+  /* Roles used by the CSS modules */
+  --admin: var(--obsidian);
+  --admin-deep: #2b2e33;
+  --admin-sidebar: var(--obsidian);
+  --admin-sidebar-hover: var(--obsidian-raised);
+  --admin-soft: var(--jal-deep);
 
-  /* Text */
-  --text-primary: #241a3a;
-  --text-heading: #3b2566;
-  --text-secondary: #5c5570;
-  --text-muted: #8b8599;
-  --text-on-dark: #ffffff;
-  --text-on-dark-muted: #c6badb;
+  --bg: var(--jal);
+  --surface: var(--jal-light);
+  --surface-muted: #eae8e3;
 
-  /* Lines */
-  --border: #e6e2ef;
-  --divider: #efecf5;
+  --text-primary: var(--ink);
+  --text-heading: var(--ink);
+  --text-secondary: var(--ink-2);
+  --text-muted: var(--ink-3);
+  --text-on-dark: var(--on-obsidian);
+  --text-on-dark-muted: var(--on-obsidian-muted);
 
-  /* Status colors */
-  --danger: #d93636;
-  --danger-surface: #fdecec;
-  --warning: #92600c;
-  --warning-surface: #fff3d6;
-  --success: #146b45;
-  --success-surface: #bbedda;
-  --info: #2563eb;
-  --info-surface: #eaf2ff;
+  --border: var(--jal-line);
+  --divider: var(--jal-deep);
 
-  /* Chart series */
-  --chart-1: #6437b5;
-  --chart-2: #8e77d9;
-  --chart-3: #b6a9ec;
+  /* Status colors (text-safe on jal) */
+  --danger: var(--lava-text);
+  --danger-surface: var(--lava-tint);
+  --warning: var(--sulfur-text);
+  --warning-surface: var(--sulfur-tint);
+  --success: var(--thermal);
+  --success-surface: var(--thermal-tint);
+  --info: var(--ink);
+  --info-surface: var(--jal-light);
 
-  /* Spacing and radii */
+  /* Chart series: one series, so ink carries it */
+  --chart-1: var(--obsidian);
+  --chart-2: var(--ink-3);
+  --chart-3: #9a9890;
+
+  /* Spacing */
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
@@ -50,25 +97,39 @@
   --space-xl: 32px;
   --space-xxl: 48px;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-pill: 999px;
+  /* Square corners everywhere; lava actions and the alert field get a cut corner. */
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-pill: 0;
+  --cut: 12px;
 
-  --sidebar-width: 248px;
-  --topbar-height: 72px;
-  --content-max: 1280px;
+  --sidebar-width: 236px;
+  --rail-compact: 76px;
+  --topbar-height: 60px;
+  --content-max: 1440px;
 
-  --shadow-card: 0 1px 2px rgba(36, 26, 58, 0.04), 0 8px 24px rgba(36, 26, 58, 0.04);
+  /* Flat world: depth comes from the obsidian rail and the jal tones. */
+  --shadow-card: none;
+  --shadow-float: 0 12px 32px rgba(19, 20, 22, 0.18);
 
-  /* Inter as in the design, with the system font stack as fallback. */
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Type: one family, six steps (44, 28, 19, 16, 14, 12.5). */
+  --font: 'Geologica', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  --sharp: 'SHRP' 100;
+  --step-display: 44px;
+  --step-headline: 28px;
+  --step-title: 19px;
+  --step-body: 16px;
+  --step-label: 14px;
+  --step-caption: 12.5px;
 
   color-scheme: light;
   font-family: var(--font);
+  font-variation-settings: 'SHRP' 0;
   color: var(--text-primary);
   background-color: var(--bg);
   -webkit-font-smoothing: antialiased;
+  accent-color: var(--obsidian);
 }
 
 * {
@@ -85,7 +146,7 @@ body {
   margin: 0;
   background: var(--bg);
   font-size: 15px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 h1,
@@ -96,6 +157,8 @@ h4 {
   line-height: 1.2;
   color: var(--text-heading);
   font-weight: 700;
+  font-variation-settings: var(--sharp);
+  letter-spacing: -0.01em;
 }
 
 p {
@@ -114,21 +177,32 @@ textarea {
   font-family: inherit;
   font-size: inherit;
   color: inherit;
+  caret-color: var(--obsidian);
 }
 
 a {
-  color: var(--admin);
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+table {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Visible focus everywhere, for keyboard navigation. */
 :focus-visible {
-  outline: 2px solid var(--admin);
+  outline: 2px solid var(--thermal);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
 }
 
 ::selection {
-  background: var(--admin-soft);
+  background: var(--sulfur-tint);
+  color: var(--ink);
+}
+
+* {
+  scrollbar-color: var(--jal-line) transparent;
+  scrollbar-width: thin;
 }
 
 @media (prefers-reduced-motion: reduce) {

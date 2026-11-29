@@ -1,11 +1,9 @@
-import { Lock, Plus, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import {
-  Button,
-  Notice,
-} from '../components/ui';
+import logoInk from '../assets/brand/logo-mbm.png';
+import { AlertTriangle } from '../components/icons';
+import { Button, Notice } from '../components/ui';
 import { useSession } from '../hooks/use-session';
 import { apiBaseUrl } from '../services/api';
 import styles from './login.module.css';
@@ -43,34 +41,33 @@ export function LoginPage() {
   return (
     <div className={styles.page}>
       <section className={styles.intro}>
-        <div className={styles.mark} aria-hidden>
-          <ShieldCheck size={30} color="#fff" />
-        </div>
+        <img src={logoInk} alt="Logotipo de Más Bosque Manu" className={styles.logo} width={220} height={220} />
         <h1 className={styles.title}>Más Bosque Manu</h1>
-        <p className={styles.subtitle}>Central de administración</p>
-        <p className={styles.lead}>Seguridad, coordinación y seguimiento para el bosque.</p>
+        <p className={styles.subtitle}>Administración del parque</p>
+        <p className={styles.lead}>Incidentes, equipos y la información que los visitantes llevan sin conexión.</p>
 
-        <div className={styles.restricted}>
-          <Lock size={18} aria-hidden />
-          <span className={styles.restrictedLabel}>ACCESO RESTRINGIDO · PRUEBA LOCAL</span>
+        <div className={styles.testPlate}>
+          <span className={styles.testTitle}>
+            <AlertTriangle size={16} />
+            Prueba local
+          </span>
+          <span className={styles.testDetail}>Acceso solo para la coordinación. Sin conexión con el 911.</span>
         </div>
       </section>
 
       <form
-        className={styles.formCard}
+        className={styles.form}
         onSubmit={(event) => {
           event.preventDefault();
           void enter();
         }}
       >
         <h2 className={styles.formTitle}>Iniciar sesión</h2>
-        <p className={styles.formLead}>Ingresa tus credenciales autorizadas</p>
+        <p className={styles.formLead}>Usa la cuenta de administración que te asignaron.</p>
 
         <div className={styles.fields}>
-          <div className={styles.fieldShell}>
-            <label className={styles.fieldLabel} htmlFor="admin-email">
-              Correo electrónico
-            </label>
+          <label className={styles.field} htmlFor="admin-email">
+            <span className={styles.fieldLabel}>Correo electrónico</span>
             <input
               id="admin-email"
               className={styles.fieldInput}
@@ -80,12 +77,10 @@ export function LoginPage() {
               autoComplete="username"
               placeholder="admin@bosque.test"
             />
-          </div>
+          </label>
 
-          <div className={styles.fieldShell}>
-            <label className={styles.fieldLabel} htmlFor="admin-password">
-              Contraseña
-            </label>
+          <label className={styles.field} htmlFor="admin-password">
+            <span className={styles.fieldLabel}>Contraseña</span>
             <input
               id="admin-password"
               className={styles.fieldInput}
@@ -94,24 +89,23 @@ export function LoginPage() {
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
             />
-          </div>
+          </label>
         </div>
-
-        <div className={styles.submit}>
-          <Button type="submit" icon={<Plus size={18} aria-hidden />} disabled={submitting}>
-            {submitting ? 'Verificando…' : 'Entrar al panel'}
-          </Button>
-        </div>
-
-        <p className={styles.help}>¿Problemas de acceso? Contacta al administrador.</p>
 
         {error || message ? (
-          <div className={styles.demoNote}>
+          <div className={styles.error}>
             <Notice tone="danger">{error ?? message ?? ''}</Notice>
           </div>
         ) : null}
 
-        <p className={styles.help}>Servidor: {apiBaseUrl()}</p>
+        <div className={styles.submit}>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? 'Verificando…' : 'Entrar al panel'}
+          </Button>
+        </div>
+
+        <p className={styles.help}>¿Problemas de acceso? Pide ayuda a la coordinación del parque.</p>
+        <p className={styles.server}>{`Servidor: ${apiBaseUrl()}`}</p>
       </form>
     </div>
   );

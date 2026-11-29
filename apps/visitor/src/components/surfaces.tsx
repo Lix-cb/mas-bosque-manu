@@ -1,8 +1,11 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { color, elevation, radius, space } from '@/constants/theme';
+import { color, space } from '@/constants/theme';
 
-/** White card with a 12 px radius and a soft border. */
+/**
+ * A flat jal-light panel with square corners and a hairline edge. No shadow: in this
+ * world depth comes from the obsidian slab and the jal tones.
+ */
 export function Card({
   children,
   style,
@@ -27,18 +30,17 @@ export function Card({
   );
 }
 
-/** 1 px divider used inside list cards. */
+/** 1 dp rule between rows. */
 export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.divider, style]} />;
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.md, padding: space.md },
+  card: { padding: space.md },
   cardSurface: {
     backgroundColor: color.surface,
     borderWidth: 1,
-    borderColor: color.border,
-    ...elevation.card,
+    borderColor: color.divider,
   },
   cardSoft: { backgroundColor: color.surfaceSoft },
   cardPlain: { backgroundColor: 'transparent', padding: 0 },

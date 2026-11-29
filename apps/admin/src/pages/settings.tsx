@@ -1,10 +1,11 @@
-import { Clock, ShieldCheck, TriangleAlert, Wifi } from 'lucide-react';
+import { Clock, ShieldCheck, TriangleAlert, Wifi } from '../components/icons';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Button, Card, Field, ListRow, Notice, PageHead, Tag, type TagTone } from '../components/ui';
 import { fieldStyles } from '../components/ui-styles';
 import { formatDateTime } from '../constants/incident-status';
+import { asSentences } from '../constants/text';
 import { useApi } from '../hooks/use-api';
 import { useSession } from '../hooks/use-session';
 import { apiBaseUrl } from '../services/api';
@@ -21,6 +22,55 @@ const VISIBILITY_HELP: Record<AppSettings['rescuerVisibility'], string> = {
   equipo: 'Además de los suyos, ve los asignados a su equipo.',
   todos: 'Ve todos los incidentes, de cualquier equipo.',
 };
+
+/** Audit actions as the API records them, in words. Unknown ones fall back to the raw name. */
+const AUDIT_LABEL: Record<string, string> = {
+  'sesion.inicio': 'Inicio de sesión',
+  'sesion.fallida': 'Inicio de sesión fallido',
+  'personal.alta': 'Alta de personal',
+  'personal.baja': 'Baja de personal',
+  'personal.edicion': 'Edición de personal',
+  'personal.contrasena': 'Contraseña restablecida',
+  'personal.reactivacion': 'Personal reactivado',
+  'equipo.alta': 'Alta de equipo',
+  'equipo.edicion': 'Edición de equipo',
+  'contenido.borrador': 'Contenido en borrador',
+  'contenido.edicion': 'Edición de contenido',
+  'contenido.publicado': 'Contenido publicado',
+  'ruta.alta': 'Alta de ruta',
+  'ruta.edicion': 'Edición de ruta',
+  'ruta.borrador': 'Ruta en borrador',
+  'ruta.publicado': 'Ruta publicada',
+  'ruta.retirado': 'Ruta retirada',
+  'ruta.eliminada': 'Ruta eliminada',
+  'punto.alta': 'Alta de punto',
+  'punto.edicion': 'Edición de punto',
+  'punto.borrador': 'Punto en borrador',
+  'punto.publicado': 'Punto publicado',
+  'punto.retirado': 'Punto retirado',
+  'punto.eliminado': 'Punto eliminado',
+  'reporte.exportado': 'Reporte exportado',
+  'configuracion.cambio': 'Cambio de configuración',
+};
+
+const ENTITY_LABEL: Record<string, string> = {
+  staff: 'Personal',
+  team: 'Equipo',
+  content: 'Contenido',
+  trail: 'Ruta',
+  point: 'Punto',
+  reporte: 'Reporte',
+  settings: 'Configuración',
+};
+
+function auditLabel(action: string): string {
+  return AUDIT_LABEL[action] ?? action;
+}
+
+function entityLabel(entityType: string | null): string {
+  if (!entityType) return 'General';
+  return ENTITY_LABEL[entityType] ?? entityType;
+}
 
 /** A08 · Settings and audit. Each setting is stored in the database and changes what the API does. */
 export function SettingsPage() {
@@ -42,7 +92,7 @@ export function SettingsPage() {
               key={service.id}
               icon={<Icon size={19} />}
               title={service.name}
-              detail={service.detail}
+              detail={asSentences(service.detail)}
               right={<Tag tone={STATE_TONE[service.state]}>{STATE_LABEL[service.state]}</Tag>}
             />
           );
@@ -72,9 +122,9 @@ export function SettingsPage() {
             <ListRow
               key={event.id}
               icon={<Clock size={19} />}
-              title={`${event.action} · ${event.actorName ?? 'Sistema'}`}
-              detail={`${formatDateTime(event.createdAt)}${event.detail ? ` · ${event.detail}` : ''}`}
-              right={<Tag tone="info">{event.entityType ?? 'general'}</Tag>}
+              title={`${auditLabel(event.action)}: ${event.actorName ?? 'Sistema'}`}
+              detail={`${formatDateTime(event.createdAt)}${event.detail ? `. ${asSentences(event.detail)}` : ''}`}
+              right={<Tag tone="info">{entityLabel(event.entityType)}</Tag>}
             />
           ))
         )}
@@ -87,11 +137,11 @@ export function SettingsPage() {
       <Card>
         <h2 className={styles.sectionTitle}>Sesión</h2>
         <p className={styles.muted}>
-          {profile ? `${profile.displayName} · ${profile.email}` : ''}
+          {profile ? `${profile.displayName} (${profile.email})` : ''}
         </p>
         <div className={styles.formActions}>
           <Button kind="secondary" onClick={() => navigate('/error')}>
-            Ver la pantalla de error (A09)
+            Ver la pantalla de error
           </Button>
           <Button
             kind="secondary"

@@ -1,15 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ResponseCycle, statusTone } from '@/components/incident-parts';
 import { OperationScreen } from '@/components/shell';
-import { Button, Card, Notice, Tag, Txt } from '@/components/ui';
+import { Button, Notice, Tag, Txt } from '@/components/ui';
 import { STATUS_LABEL } from '@/constants/incident-status';
 import { useAppState } from '@/hooks/use-app-state';
 import { useIncidentDetail } from '@/hooks/use-incident-detail';
 import type { IncidentStatus } from '@/types/models';
-import { color, radius, space, typography } from '@/constants/theme';
+import { color, resolveFont, space, tabular, typography } from '@/constants/theme';
 
 /**
  * R05 · Update status.
@@ -27,10 +27,11 @@ export default function UpdateStatusScreen() {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [rejection, setRejection] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
 
   if (!detail) {
     return (
-      <OperationScreen title="Actualizar estado">
+      <OperationScreen title="Actualizar estado" back={`/incidente/${id}`}>
         {loaded ? (
           <Notice tone="warning">{error?.message ?? 'No encontramos este incidente.'}</Notice>
         ) : (
@@ -68,31 +69,33 @@ export default function UpdateStatusScreen() {
   };
 
   return (
-    <OperationScreen title="Actualizar estado">
-      <Card tone="soft">
-        <Txt variant="section" tone="textPrimary">
+    <OperationScreen title="Actualizar estado" subtitle={detail.title} back={`/incidente/${detail.folio}`}>
+      <View style={styles.head}>
+        <Txt variant="display" tone="textPrimary" style={tabular}>
           {detail.folio}
         </Txt>
-        <Tag label={STATUS_LABEL[detail.status]} tone={statusTone[detail.status]} style={styles.tag} />
-        <Txt variant="support" style={styles.hint}>
-          {allowed.length > 0
-            ? 'Selecciona la siguiente etapa permitida.'
-            : detail.allowedTransitions.includes('cerrado')
-              ? 'La siguiente acción es cerrar el incidente.'
-              : 'No tienes etapas disponibles para este incidente.'}
-        </Txt>
-      </Card>
+        <Tag label={STATUS_LABEL[detail.status]} tone={statusTone[detail.status]} />
+      </View>
+      <Txt variant="support" style={styles.hint}>
+        {allowed.length > 0
+          ? 'Selecciona la siguiente etapa permitida.'
+          : detail.allowedTransitions.includes('cerrado')
+            ? 'La siguiente acción es cerrar el incidente.'
+            : 'No tienes etapas disponibles para este incidente.'}
+      </Txt>
 
       {rejection ? (
-        <Notice tone="danger" style={styles.cycle}>
+        <Notice tone="danger" style={styles.rejection}>
           {rejection}
         </Notice>
       ) : null}
 
-      <ResponseCycle incident={detail} allowed={allowed} selected={choice} onSelect={setSelected} />
+      <View style={styles.cycle}>
+        <ResponseCycle incident={detail} allowed={allowed} selected={choice} onSelect={setSelected} />
+      </View>
 
-      <Card style={styles.notes}>
-        <Txt variant="bodyStrong" tone="textPrimary">
+      <View style={styles.notes}>
+        <Txt variant="label" tone="textPrimary">
           Notas de atención (opcional)
         </Txt>
         <TextInput
@@ -100,36 +103,32 @@ export default function UpdateStatusScreen() {
           onChangeText={setNote}
           placeholder="Añade información operativa sin datos innecesarios."
           placeholderTextColor={color.textMuted}
+          selectionColor={color.thermal}
+          cursorColor={color.slab}
           multiline
           maxLength={1000}
           accessibilityLabel="Notas de atención"
-          style={styles.input}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          style={[styles.input, focused && styles.inputFocused]}
         />
-      </Card>
+      </View>
 
       <Button
         label={saving ? 'Enviando al servidor…' : 'Guardar actualización'}
         onPress={() => void save()}
-        fullWidth={false}
         disabled={!choice || saving}
         disabledHint={!choice && !saving ? 'No hay una etapa siguiente disponible para este incidente.' : undefined}
         accessibilityHint="Envía el cambio al servidor; se registra con tu nombre y la hora"
         style={styles.action}
       />
       {detail.allowedTransitions.includes('cerrado') ? (
-        <Button
-          label="Cerrar incidente"
-          kind="secondary"
-          fullWidth={false}
-          onPress={() => router.push(`/incidente/${detail.folio}/cierre`)}
-          style={styles.actionGap}
-        />
+        <Button label="Cerrar incidente" kind="secondary" onPress={() => router.push(`/incidente/${detail.folio}/cierre`)} style={styles.actionGap} />
       ) : null}
       <Button
         label="Cancelar"
         kind="ghost"
         onPress={() => (router.canGoBack() ? router.back() : router.replace(`/incidente/${id}`))}
-        fullWidth={false}
         style={styles.actionGap}
       />
     </OperationScreen>
@@ -137,21 +136,23 @@ export default function UpdateStatusScreen() {
 }
 
 const styles = StyleSheet.create({
-  tag: { marginTop: 10 },
-  hint: { marginTop: 10 },
-  cycle: { marginTop: space.md, marginBottom: space.md },
-  notes: { marginTop: space.md },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
+  hint: { marginTop: 8 },
+  rejection: { marginTop: space.md },
+  cycle: { marginTop: space.md },
+  notes: { paddingTop: space.md, borderTopWidth: 1, borderTopColor: color.border },
   input: {
     marginTop: 10,
-    minHeight: 84,
+    minHeight: 96,
     textAlignVertical: 'top',
-    borderRadius: radius.sm,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.border,
+    backgroundColor: color.surface,
     padding: 12,
     color: color.textBody,
-    ...typography.body,
+    ...resolveFont(typography.body),
   },
-  action: { marginTop: space.md },
-  actionGap: { marginTop: 8 },
+  inputFocused: { borderColor: color.slab },
+  action: { marginTop: space.lg },
+  actionGap: { marginTop: 10 },
 });

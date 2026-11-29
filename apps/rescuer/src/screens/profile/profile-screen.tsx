@@ -2,12 +2,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { LogoMark } from '@/components/brand';
 import { ServerSettings } from '@/components/server-settings';
 import { OperationScreen } from '@/components/shell';
-import { Button, Card, IconRow, Notice, Txt } from '@/components/ui';
+import { Button, IconRow, Notice, Txt } from '@/components/ui';
 import { useAppState } from '@/hooks/use-app-state';
 import type { StaffAvailability, Team } from '@/types/models';
-import { color, minTouchTarget, radius, space } from '@/constants/theme';
+import { color, fonts, minTouchTarget, space } from '@/constants/theme';
 
 const AVAILABILITY: { value: StaffAvailability; label: string }[] = [
   { value: 'en_turno', label: 'En turno' },
@@ -66,32 +67,31 @@ export default function ProfileScreen() {
 
   return (
     <OperationScreen title="Perfil">
-      <Card>
-        <View style={styles.identity}>
-          <View style={styles.avatar}>
-            <Txt variant="section" style={styles.avatarText}>
-              {initials}
-            </Txt>
-          </View>
-          <View style={styles.identityText}>
-            <Txt variant="section" tone="textPrimary">
-              {profile?.displayName}
-            </Txt>
-            <Txt variant="support">
-              Rescatista{profile?.teamName ? ` · ${profile.teamName}` : ''}
-            </Txt>
-          </View>
+      <View style={styles.identity}>
+        <View style={styles.avatar}>
+          <Txt variant="section" style={styles.avatarText}>
+            {initials}
+          </Txt>
         </View>
-        <Txt variant="caption" tone="textMuted" style={styles.station}>
-          {profile?.email}
-        </Txt>
-      </Card>
+        <View style={styles.identityText}>
+          <Txt variant="section" tone="textPrimary">
+            {profile?.displayName}
+          </Txt>
+          <Txt variant="support">{profile?.teamName ? `Rescatista del ${profile.teamName}` : 'Rescatista'}</Txt>
+          <Txt variant="caption" tone="textMuted">
+            {profile?.email}
+          </Txt>
+        </View>
+      </View>
 
-      <Card style={styles.block}>
+      <View style={styles.section}>
         <Txt variant="section" tone="textPrimary">
           Disponibilidad
         </Txt>
-        <View style={styles.choices}>
+        <Txt variant="support" style={styles.lead}>
+          La coordinación ve tu disponibilidad en el panel.
+        </Txt>
+        <View style={styles.choices} accessibilityRole="radiogroup">
           {AVAILABILITY.map((option) => (
             <Choice
               key={option.value}
@@ -101,50 +101,49 @@ export default function ProfileScreen() {
             />
           ))}
         </View>
-        <Txt variant="caption" tone="textMuted" style={styles.station}>
-          Se guarda en el servidor y la coordinación la ve en el panel.
-        </Txt>
         {error ? (
           <Notice tone="warning" style={styles.block}>
             {error}
           </Notice>
         ) : null}
-      </Card>
+      </View>
 
-      <Card style={styles.block}>
+      <View style={styles.section}>
         <Txt variant="section" tone="textPrimary">
           Equipos de respuesta
         </Txt>
         {teams.length === 0 ? (
-          <Txt variant="support" style={styles.station}>
-            Sin datos de equipos (revisa la conexión con el servidor).
+          <Txt variant="support" style={styles.note}>
+            Sin datos de equipos. Revisa la conexión con el servidor.
           </Txt>
         ) : (
           teams.map((team) => (
             <IconRow
               key={team.id}
-              icon="users"
+              icon="team"
               title={team.name}
-              detail={`${TEAM_STATE[team.availability]} · ${team.members} ${team.members === 1 ? 'integrante' : 'integrantes'} · ${team.openIncidents} abiertos`}
+              detail={`${TEAM_STATE[team.availability]}, ${team.members} ${team.members === 1 ? 'integrante' : 'integrantes'}, ${team.openIncidents} ${team.openIncidents === 1 ? 'abierto' : 'abiertos'}`}
               tone={team.availability === 'en_linea' ? 'success' : 'info'}
             />
           ))
         )}
-      </Card>
+      </View>
 
       {pending.length > 0 ? (
-        <>
-          <Notice tone="warning" style={styles.block}>
+        <View style={styles.section}>
+          <Notice tone="warning">
             {`Hay ${pending.length} ${pending.length === 1 ? 'cambio' : 'cambios'} sin confirmar por el servidor.`}
           </Notice>
-          <Button label="Ver cambios pendientes (R08)" kind="secondary" onPress={() => router.push('/sin-conexion')} style={styles.blockGap} />
-        </>
+          <Button label="Ver cambios pendientes" kind="secondary" onPress={() => router.push('/sin-conexion')} style={styles.blockGap} />
+        </View>
       ) : null}
 
-      <Txt variant="section" tone="textPrimary" style={styles.sectionTitle}>
-        Conexión
-      </Txt>
-      <ServerSettings />
+      <View style={styles.section}>
+        <Txt variant="section" tone="textPrimary">
+          Conexión
+        </Txt>
+        <ServerSettings />
+      </View>
 
       <Button
         label="Cerrar sesión"
@@ -154,6 +153,16 @@ export default function ProfileScreen() {
         }}
         style={styles.block}
       />
+
+      <View style={styles.about}>
+        <LogoMark size={96} />
+        <View style={styles.identityText}>
+          <Txt variant="bodyStrong" tone="textPrimary">
+            Más Bosque Manu
+          </Txt>
+          <Txt variant="caption">Central de rescate. Prueba local del proyecto: sin conexión con el 911.</Txt>
+        </View>
+      </View>
     </OperationScreen>
   );
 }
@@ -165,9 +174,9 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.choice, selected ? styles.choiceSelected : styles.choiceIdle, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.choice, selected ? styles.choiceSelected : styles.choiceIdle, pressed && !selected && styles.choicePressed]}
     >
-      <Txt variant="support" style={selected ? styles.choiceLabelSelected : undefined}>
+      <Txt variant="label" style={selected ? styles.choiceLabelSelected : styles.choiceLabel}>
         {label}
       </Txt>
     </Pressable>
@@ -175,32 +184,40 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
 }
 
 const styles = StyleSheet.create({
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: space.sm },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: color.surfaceSoft,
+    width: 56,
+    height: 56,
+    backgroundColor: color.slab,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: color.primary },
-  identityText: { flex: 1 },
-  station: { marginTop: 10 },
+  avatarText: { color: color.onSlab, fontFamily: fonts.sharpBold },
+  identityText: { flex: 1, gap: 2 },
+  section: { marginTop: space.lg, paddingTop: space.md, borderTopWidth: 1, borderTopColor: color.border },
+  lead: { marginTop: 4 },
+  note: { marginTop: 10 },
   block: { marginTop: space.md },
   blockGap: { marginTop: 12 },
-  sectionTitle: { marginTop: space.lg, marginBottom: 4 },
-  choices: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
+  choices: { flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' },
   choice: {
-    minHeight: minTouchTarget - 10,
+    minHeight: minTouchTarget,
     justifyContent: 'center',
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    paddingVertical: 8,
+    borderWidth: 1.5,
     paddingHorizontal: 14,
   },
-  choiceIdle: { borderColor: color.border, backgroundColor: color.surface },
-  choiceSelected: { borderColor: color.primary, backgroundColor: color.surfaceSoft },
-  choiceLabelSelected: { color: color.primaryDeep, fontWeight: '600' },
-  pressed: { opacity: 0.8 },
+  choiceIdle: { borderColor: color.slab, backgroundColor: 'transparent' },
+  choicePressed: { backgroundColor: color.surfaceSoft },
+  choiceSelected: { borderColor: color.slab, backgroundColor: color.slab },
+  choiceLabel: { color: color.textPrimary },
+  choiceLabelSelected: { color: color.onSlab, fontWeight: '700' },
+  about: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    marginTop: space.xl,
+    paddingTop: space.lg,
+    borderTopWidth: 1,
+    borderTopColor: color.border,
+  },
 });

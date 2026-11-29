@@ -1,10 +1,9 @@
 import { Redirect, router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
+import { LogoMark } from '@/components/brand';
 import { Button } from '@/components/buttons';
-import { Notice } from '@/components/feedback';
-import { ForestHero } from '@/components/forest-hero';
-import { BrandHeader, Screen, StatusChip } from '@/components/layout';
+import { BrandHeader, Screen } from '@/components/layout';
 import { Txt } from '@/components/typography';
 import { useAppState } from '@/hooks/use-app-state';
 import { color, space } from '@/constants/theme';
@@ -15,47 +14,43 @@ import { color, space } from '@/constants/theme';
  */
 export default function WelcomeScreen() {
   const { ready, onboarded } = useAppState();
+  const { width } = useWindowDimensions();
 
   if (!ready) return <Screen>{null}</Screen>;
   if (onboarded) return <Redirect href="/(tabs)/inicio" />;
+
+  const logo = Math.min(220, Math.round(width * 0.56));
 
   return (
     <Screen>
       <BrandHeader />
 
-      <ForestHero style={styles.hero} />
+      <View style={styles.logo}>
+        <LogoMark size={logo} />
+      </View>
 
-      <StatusChip label="BOSQUE LA PRIMAVERA · JALISCO" tone="success" />
-
-      <Txt variant="display" style={styles.title}>
+      <Txt variant="display" accessibilityRole="header">
         Disfruta el bosque.{'\n'}Prepárate para cuidarte.
       </Txt>
 
       <Txt variant="body" style={styles.lead}>
-        Consulta referencias y consejos, y conoce cómo intentar solicitar ayuda en una
-        emergencia.
+        Consulta referencias y consejos, y conoce cómo pedir ayuda en una emergencia. Prepara la
+        aplicación y el mapa antes de entrar al bosque.
       </Txt>
 
-      <Notice tone="info" style={styles.notice}>
-        Prepara la aplicación y sus recursos antes de entrar al bosque.
-      </Notice>
+      <Button label="Comenzar" onPress={() => router.push('/permisos')} style={styles.action} />
 
-      <Button label="Comenzar" onPress={() => router.push('/permisos')} />
-
-      <View style={styles.footer}>
-        <Txt variant="caption" tone="textMuted">
-          Proyecto de estudiantes de Ingeniería en Tecnologías Computacionales ·
-          Tecnológico de Monterrey.
-        </Txt>
-      </View>
+      <Txt variant="caption" tone="textMuted" style={styles.footer}>
+        Proyecto de estudiantes de Ingeniería en Tecnologías Computacionales del Tecnológico de
+        Monterrey.
+      </Txt>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { marginTop: space.md, marginBottom: space.md },
-  title: { marginTop: space.md },
+  logo: { alignItems: 'center', marginTop: space.lg, marginBottom: space.lg },
   lead: { marginTop: space.sm, color: color.textSecondary },
-  notice: { marginTop: space.md, marginBottom: space.md },
-  footer: { marginTop: space.md },
+  action: { marginTop: space.lg },
+  footer: { marginTop: space.lg },
 });

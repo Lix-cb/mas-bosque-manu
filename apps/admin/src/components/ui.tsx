@@ -1,8 +1,9 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 
+import { AlertCircle, AlertTriangle, CheckCircle2, Diamond, Info, X } from './icons';
 import styles from './ui.module.css';
 
+/** A flat jal-light panel with square corners and a hairline edge. */
 export function Card({
   children,
   tone = 'surface',
@@ -15,11 +16,7 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section
-      className={[styles.card, tone === 'soft' && styles.cardSoft, flush && styles.cardFlush, className]
-        .filter(Boolean)
-        .join(' ')}
-    >
+    <section className={[styles.card, tone === 'soft' && styles.cardSoft, flush && styles.cardFlush, className].filter(Boolean).join(' ')}>
       {children}
     </section>
   );
@@ -47,6 +44,10 @@ export function PageHead({
 
 type ButtonKind = 'primary' | 'secondary' | 'ghost' | 'danger';
 
+/**
+ * Primary is solid obsidian, secondary an obsidian outline, ghost plain text. Danger is
+ * lava with a cut corner, for the actions that change an emergency or delete.
+ */
 export function Button({
   children,
   onClick,
@@ -72,13 +73,7 @@ export function Button({
   }[kind];
 
   return (
-    <button
-      type={type}
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className={`${styles.button} ${kindClass}`}
-    >
+    <button type={type} onClick={onClick} disabled={disabled} title={title} className={`${styles.button} ${kindClass}`}>
       {icon}
       {children}
     </button>
@@ -87,6 +82,15 @@ export function Button({
 
 export type TagTone = 'danger' | 'warning' | 'success' | 'info' | 'neutral';
 
+const TAG_MARK: Record<TagTone, { fill: string; stroke?: string }> = {
+  danger: { fill: 'var(--lava)' },
+  warning: { fill: 'var(--sulfur)', stroke: 'var(--sulfur-text)' },
+  success: { fill: 'var(--thermal)' },
+  info: { fill: 'var(--obsidian)' },
+  neutral: { fill: 'var(--ink-3)' },
+};
+
+/** Square tag with a diamond mark, for priority, status and publication state. */
 export function Tag({ children, tone }: { children: string; tone: TagTone }) {
   const toneClass = {
     danger: styles.tagDanger,
@@ -95,7 +99,13 @@ export function Tag({ children, tone }: { children: string; tone: TagTone }) {
     info: styles.tagInfo,
     neutral: styles.tagNeutral,
   }[tone];
-  return <span className={`${styles.tag} ${toneClass}`}>{children}</span>;
+  const text = children.charAt(0).toLocaleUpperCase('es-MX') + children.slice(1);
+  return (
+    <span className={`${styles.tag} ${toneClass}`}>
+      <Diamond size={8} fill={TAG_MARK[tone].fill} stroke={TAG_MARK[tone].stroke} />
+      {text}
+    </span>
+  );
 }
 
 export function Notice({
@@ -123,13 +133,16 @@ export function Notice({
 
   return (
     <div role="status" className={`${styles.notice} ${toneClass}`}>
-      <Icon size={16} className={styles.noticeIcon} aria-hidden />
+      <Icon size={18} className={styles.noticeIcon} />
       <div>{children}</div>
     </div>
   );
 }
 
-/** Single-choice chip row used as a filter. */
+/**
+ * Single-choice filter: square chips, the selected one marked with an obsidian rule.
+ * Actions passed as `extra` sit apart at the end of the row, outside the tab list.
+ */
 export function ChipGroup<T extends string>({
   options,
   value,
@@ -144,23 +157,25 @@ export function ChipGroup<T extends string>({
   extra?: ReactNode;
 }) {
   return (
-    <div className={styles.chipRow} role="tablist" aria-label={label}>
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            onClick={() => onChange(option.value)}
-            className={`${styles.chip} ${selected ? styles.chipActive : ''}`}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-      {extra}
+    <div className={styles.chipBar}>
+      <div className={styles.chipRow} role="tablist" aria-label={label}>
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => onChange(option.value)}
+              className={`${styles.chip} ${selected ? styles.chipActive : ''}`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+      {extra ? <div className={styles.chipExtra}>{extra}</div> : null}
     </div>
   );
 }
@@ -307,7 +322,7 @@ export function Toast({ message, onClose }: { message: string; onClose: () => vo
 
   return (
     <div className={styles.toast} role="status" aria-live="polite">
-      <CheckCircle2 size={18} color="var(--success)" aria-hidden />
+      <CheckCircle2 size={18} color="var(--thermal)" />
       <div style={{ flex: 1 }}>{message}</div>
       <button type="button" className={styles.toastClose} onClick={onClose} aria-label="Cerrar aviso">
         <X size={16} />

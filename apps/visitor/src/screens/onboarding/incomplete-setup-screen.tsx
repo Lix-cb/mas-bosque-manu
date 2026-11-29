@@ -1,11 +1,9 @@
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/buttons';
-import { Notice } from '@/components/feedback';
+import { Icon } from '@/components/icon';
 import { Screen, TopBar } from '@/components/layout';
-import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
 import { useAppState } from '@/hooks/use-app-state';
 import { color, space } from '@/constants/theme';
@@ -17,15 +15,15 @@ import { color, space } from '@/constants/theme';
 export default function IncompleteSetupScreen() {
   const { gps, packStatus, completeOnboarding } = useAppState();
 
-  const locationLabel =
+  const location =
     gps === 'disponible'
-      ? 'Ubicación · Permitida'
+      ? { text: 'Ubicación permitida', ok: true }
       : gps === 'apagado'
-        ? 'Ubicación · GPS apagado'
+        ? { text: 'Ubicación permitida, pero el GPS está apagado', ok: false }
         : gps === 'denegado'
-          ? 'Ubicación · No permitido'
-          : 'Ubicación · Pendiente';
-  const mapLabel = packStatus === 'guardado' ? 'Contenido sin conexión guardado' : 'Contenido sin conexión sin descargar';
+          ? { text: 'Ubicación no permitida', ok: false }
+          : { text: 'Ubicación pendiente de permiso', ok: false };
+  const map = packStatus === 'guardado' ? { text: 'Mapa sin conexión guardado', ok: true } : { text: 'Falta descargar el mapa sin conexión', ok: false };
 
   const continueAnyway = async () => {
     await completeOnboarding();
@@ -36,30 +34,28 @@ export default function IncompleteSetupScreen() {
     <Screen>
       <TopBar title="Preparación" backTo="/permisos" />
 
-      <Feather name="alert-triangle" size={44} color={color.warning} style={styles.icon} />
-
-      <Txt variant="display" style={styles.title}>
+      <Txt variant="display" accessibilityRole="header">
         Configuración{'\n'}incompleta
       </Txt>
 
-      <Card style={styles.summary}>
-        <Txt variant="bodyStrong">{locationLabel}</Txt>
-        <Txt variant="bodyStrong" style={styles.summaryLine}>
-          {mapLabel}
-        </Txt>
-        <Txt variant="support" style={styles.summaryLine}>
-          Puedes continuar y acceder al SOS sin cuenta.
-        </Txt>
-      </Card>
-
-      <Notice tone="warning" style={styles.notice}>
-        Sin estos recursos, es posible que tu solicitud no incluya tu ubicación ni puedas
-        consultar referencias sin conexión.
-      </Notice>
+      <View style={styles.checklist}>
+        {[location, map].map((item) => (
+          <View key={item.text} style={styles.item}>
+            <Icon name={item.ok ? 'confirmed' : 'alert'} size={22} tint={item.ok ? color.thermal : color.sulfurText} />
+            <Txt variant="bodyStrong" style={styles.itemText}>
+              {item.text}
+            </Txt>
+          </View>
+        ))}
+      </View>
 
       <Txt variant="body" style={styles.body}>
-        Incluso con permisos, el envío depende de que tu teléfono alcance el servidor del
-        parque y no está garantizado.
+        Sin estos recursos tu solicitud puede llegar sin tu ubicación y no podrás consultar
+        referencias sin conexión. El envío depende de que tu teléfono alcance el servidor del
+        parque.
+      </Txt>
+      <Txt variant="bodyStrong" style={styles.body}>
+        Puedes continuar y usar el SOS sin cuenta.
       </Txt>
 
       <Button
@@ -73,20 +69,22 @@ export default function IncompleteSetupScreen() {
         onPress={() => void continueAnyway()}
         style={styles.secondaryAction}
       />
-
-      <View style={styles.spacer} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  icon: { marginTop: space.sm },
-  title: { marginTop: space.md },
-  summary: { marginTop: space.md },
-  summaryLine: { marginTop: 6 },
-  notice: { marginTop: space.md },
+  checklist: { marginTop: space.lg, borderTopWidth: 1, borderTopColor: color.border },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
+  itemText: { flex: 1 },
   body: { marginTop: space.md, color: color.textSecondary },
-  primaryAction: { marginTop: space.md },
+  primaryAction: { marginTop: space.lg },
   secondaryAction: { marginTop: 12 },
-  spacer: { height: space.lg },
 });

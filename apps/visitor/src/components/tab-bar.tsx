@@ -1,17 +1,15 @@
-import { Feather } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { color, typography } from '@/constants/theme';
+import { Icon, type IconName } from '@/components/icon';
+import { color, fonts } from '@/constants/theme';
 
-export function TabBarIcon({
-  name,
-  focused,
-}: {
-  name: ComponentProps<typeof Feather>['name'];
-  focused: boolean;
-}) {
-  return <Feather name={name} size={22} color={focused ? color.primary : color.textSecondary} />;
+/** Tab icon on a square jal-deep indicator when the tab is active (Material 3 nav bar). */
+export function TabBarIcon({ name, focused }: { name: IconName; focused: boolean }) {
+  return (
+    <View style={[styles.indicator, focused && styles.indicatorActive]}>
+      <Icon name={name} size={22} tint={focused ? color.textPrimary : color.textMuted} weight={focused ? 2.2 : 1.8} />
+    </View>
+  );
 }
 
 /**
@@ -22,7 +20,7 @@ export function TabBarLabel({ focused, children }: { focused: boolean; children:
   return (
     <Text
       allowFontScaling={false}
-      style={[styles.label, { color: focused ? color.primary : color.textSecondary }]}
+      style={[styles.label, focused ? styles.labelActive : styles.labelIdle]}
     >
       {children}
     </Text>
@@ -30,12 +28,15 @@ export function TabBarLabel({ focused, children }: { focused: boolean; children:
 }
 
 const styles = StyleSheet.create({
+  indicator: { width: 58, height: 32, alignItems: 'center', justifyContent: 'center' },
+  indicatorActive: { backgroundColor: color.surfaceSoft },
   label: {
-    ...typography.caption,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '600',
+    fontSize: 12.5,
+    lineHeight: 16,
     textAlign: 'center',
     includeFontPadding: false,
+    marginTop: 2,
   },
+  labelActive: { fontFamily: fonts.semibold, color: color.textPrimary },
+  labelIdle: { fontFamily: fonts.medium, color: color.textMuted },
 });

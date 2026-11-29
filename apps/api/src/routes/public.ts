@@ -21,9 +21,12 @@ export function publicRouter(db: Pool): Router {
     res.set('Cache-Control', 'no-store').json(await buildContentPack(db));
   });
 
+  // Phones poll this while they are connected: a new version means there is an update.
   router.get('/content-pack/version', async (_req, res) => {
     const pack = await buildContentPack(db);
-    res.set('Cache-Control', 'no-store').json({ version: pack.version, generatedAt: pack.generatedAt });
+    res
+      .set('Cache-Control', 'no-store')
+      .json({ version: pack.version, generatedAt: pack.generatedAt, publishedAt: pack.publishedAt });
   });
 
   // OpenStreetMap paths and boundary (ODbL). The admin panel and the maps use it.

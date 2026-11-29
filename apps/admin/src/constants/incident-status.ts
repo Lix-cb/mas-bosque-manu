@@ -54,11 +54,11 @@ export function formatDateTime(iso: string | null | undefined): string {
   const date = new Date(iso);
   return `${date.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${date.toLocaleTimeString(
     'es-MX',
-    { hour: '2-digit', minute: '2-digit' },
+    { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
   )}`;
 }
 
 export function formatTime(iso: string | null | undefined): string {
   if (!iso) return '—';
-  return new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }

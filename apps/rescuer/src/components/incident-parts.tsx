@@ -1,29 +1,50 @@
-import { Feather } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path, Polygon, Rect } from 'react-native-svg';
 
-import { Card, Tag, Txt, type ChipTone } from '@/components/ui';
-import { ageLabel, formatTime } from '@/constants/format';
+import { Diamond, Icon } from '@/components/icon';
+import { Txt, type ChipTone } from '@/components/ui';
+import { formatTime } from '@/constants/format';
 import { RESOLUTION_LABEL, STATUS_DETAIL, STATUS_LABEL } from '@/constants/incident-status';
 import type { Incident, IncidentDetail, IncidentEvent, IncidentPriority, IncidentStatus } from '@/types/models';
-import { color, iconSize, radius, space } from '@/constants/theme';
+import { color, screenPadding, space, tabular } from '@/constants/theme';
 
 export const priorityTone: Record<IncidentPriority, ChipTone> = {
   alta: 'danger',
-  media: 'warning',
-  baja: 'info',
+  media: 'neutral',
+  baja: 'neutral',
 };
+
+/** Priority as one word, for the dense rows where the folio already gives context. */
+const PRIORITY_WORD: Record<IncidentPriority, string> = { alta: 'Alta', media: 'Media', baja: 'Baja' };
 
 export const statusTone: Record<IncidentStatus, ChipTone> = {
   nueva: 'info',
   recibido: 'info',
-  despachado: 'warning',
-  en_sitio: 'warning',
+  despachado: 'info',
+  en_sitio: 'info',
   evacuado: 'success',
   cerrado: 'neutral',
 };
 
-/** Inbox card (R02). */
+/** Time since the server received it, as a number and its unit, to set the number large. */
+export function ageParts(iso: string, now = Date.now()): { value: string; unit: string; words: string } {
+  const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+  if (minutes < 60) return { value: String(minutes), unit: 'min', words: `hace ${minutes} min` };
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return { value: String(hours), unit: 'h', words: `hace ${hours} h` };
+  const days = Math.floor(hours / 24);
+  return { value: String(days), unit: 'd', words: `hace ${days} ${days === 1 ? 'día' : 'días'}` };
+}
+
+/** Where the incident is, in the words the rescuer recognises. */
+export function placeLine(incident: Incident): string {
+  return incident.reference?.name ?? incident.zoneLabel;
+}
+
+/**
+ * Inbox row (R02): the age as a large figure, folio and priority, what happened and
+ * where, and on the right the status and who has it.
+ */
 export function IncidentCard({
   incident,
   onPress,
@@ -33,53 +54,63 @@ export function IncidentCard({
   onPress: () => void;
   mine?: boolean;
 }) {
-  const isNew = incident.status === 'nueva';
-  const badgeLabel = isNew ? 'Nueva' : incident.status === 'cerrado' ? 'Cerrado' : incident.priority;
-  const badgeTone = isNew ? 'info' : incident.status === 'cerrado' ? 'neutral' : priorityTone[incident.priority];
-  const owner = incident.assignee
-    ? mine
-      ? 'Asignado a ti'
-      : `Asignado a ${incident.assignee.displayName}`
-    : 'Sin asignar';
+  const closed = incident.status === 'cerrado';
+  const owner = incident.assignee ? (mine ? 'Asignado a ti' : incident.assignee.teamName ?? incident.assignee.displayName) : 'Sin asignar';
+  const age = ageParts(incident.receivedAt);
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${incident.folio}. ${incident.summary}. Prioridad ${incident.priority}. ${owner}.`}
+      accessibilityLabel={`${incident.folio}, ${incident.title}. Prioridad ${incident.priority}. ${STATUS_LABEL[incident.status]}. ${owner}. Recibido ${age.words}.`}
       accessibilityHint="Abre el detalle del incidente"
-      style={({ pressed }) => [pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <Card>
-        <View style={styles.cardHead}>
-          <Feather name="alert-triangle" size={iconSize.md} color={incident.status === 'cerrado' ? color.textMuted : color.danger} />
-          <Txt variant="section" tone="textPrimary" style={styles.cardId}>
+      <View style={styles.age}>
+        <Txt variant="display" tone={closed ? 'textMuted' : 'textPrimary'} style={tabular}>
+          {age.value}
+        </Txt>
+        <Txt variant="caption" tone="textMuted">
+          {age.unit}
+        </Txt>
+      </View>
+      <View style={styles.rowText}>
+        <View style={styles.rowMeta}>
+          <Txt variant="caption" tone="textMuted" style={[styles.strong, tabular]}>
             {incident.folio}
           </Txt>
-          <Tag label={badgeLabel} tone={badgeTone} />
-        </View>
-
-        <Txt variant="body" style={styles.cardSummary}>
-          {incident.summary}
-        </Txt>
-        <Txt variant="caption" style={styles.cardOwner}>
-          {STATUS_LABEL[incident.status]} · {owner}
-          {incident.isTest ? ' · Prueba' : ''}
-        </Txt>
-
-        <View style={styles.cardFoot}>
-          <Feather name="map-pin" size={15} color={color.textSecondary} />
-          <Txt variant="support" tone="primary">
-            {ageLabel(incident.receivedAt)}
-          </Txt>
-          <Txt variant="support" tone="textMuted">
-            ·
-          </Txt>
-          <Txt variant="support" tone="primary">
-            Ver detalle →
+          <Txt
+            variant="caption"
+            tone={incident.priority === 'alta' && !closed ? 'dangerText' : 'textMuted'}
+            style={styles.strong}
+          >
+            {PRIORITY_WORD[incident.priority]}
           </Txt>
         </View>
-      </Card>
+        <Txt variant="bodyStrong" tone={closed ? 'textSecondary' : 'textPrimary'}>
+          {incident.title}
+        </Txt>
+        <Txt variant="caption" tone="textMuted">
+          {placeLine(incident)}
+        </Txt>
+      </View>
+      <View style={styles.rowStatus}>
+        <Txt variant="label" tone={mine ? 'success' : 'textPrimary'} style={styles.right}>
+          {STATUS_LABEL[incident.status]}
+        </Txt>
+        <Txt
+          variant="caption"
+          tone={!incident.assignee ? 'dangerText' : mine ? 'success' : 'textMuted'}
+          style={[styles.right, !incident.assignee && styles.strong]}
+        >
+          {owner}
+        </Txt>
+        {incident.isTest ? (
+          <Txt variant="caption" tone="warning" style={[styles.right, styles.strong]}>
+            Prueba
+          </Txt>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -100,7 +131,7 @@ export function ResponseCycle({
   const reached = new Set(incident.events.map((event) => event.toStatus).filter(Boolean));
 
   return (
-    <Card>
+    <View style={styles.block}>
       <Txt variant="section" tone="textPrimary">
         Ciclo de respuesta
       </Txt>
@@ -112,7 +143,7 @@ export function ResponseCycle({
           const time = timeOf(incident.events, status);
           const detail = done
             ? time
-              ? `Confirmado por el servidor · ${formatTime(time)}`
+              ? `Confirmado por el servidor a las ${formatTime(time)}`
               : 'Confirmado por el servidor'
             : selectable
               ? 'Siguiente etapa disponible'
@@ -122,19 +153,21 @@ export function ResponseCycle({
 
           const row = (
             <View style={[styles.cycleRow, isSelected && styles.cycleRowSelected]}>
-              <View style={[styles.cycleIcon, done && styles.cycleIconDone, selectable && styles.cycleIconNext]}>
-                <Feather
-                  name={done ? 'check-circle' : selectable ? 'corner-down-right' : 'map-pin'}
-                  size={iconSize.sm}
-                  color={done || selectable ? color.primary : color.textMuted}
-                />
+              <View style={[styles.cycleMark, done && styles.cycleMarkDone, selectable && !done && styles.cycleMarkNext]}>
+                {done ? <Icon name="check" size={16} tint={color.surface} weight={2.4} /> : null}
+                {selectable && !done ? <Icon name="arrow" size={16} weight={2.2} /> : null}
               </View>
               <View style={styles.cycleText}>
-                <Txt variant="bodyStrong" tone="textPrimary">
+                <Txt variant="bodyStrong" tone={done || selectable ? 'textPrimary' : 'textSecondary'}>
                   {STATUS_LABEL[status]}
                 </Txt>
-                <Txt variant="support">{detail}</Txt>
+                <Txt variant="support" tone={done ? 'success' : 'textSecondary'}>
+                  {detail}
+                </Txt>
               </View>
+              {selectable ? (
+                <View style={[styles.radio, isSelected && styles.radioOn]}>{isSelected ? <View style={styles.radioDot} /> : null}</View>
+              ) : null}
             </View>
           );
 
@@ -147,14 +180,14 @@ export function ResponseCycle({
               accessibilityRole="radio"
               accessibilityState={{ selected: isSelected }}
               accessibilityLabel={`Marcar como ${STATUS_LABEL[status]}`}
-              style={({ pressed }) => [pressed && styles.pressed]}
+              style={({ pressed }) => [pressed && styles.rowPressed]}
             >
               {row}
             </Pressable>
           );
         })}
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -171,7 +204,7 @@ function eventDetail(event: IncidentEvent): string {
     event.actor.displayName ??
     (event.actor.type === 'visitante' ? 'App del visitante' : event.actor.type === 'sistema' ? 'Sistema' : 'Personal');
   const base = event.note ?? (event.toStatus ? STATUS_DETAIL[event.toStatus] : '');
-  return base ? `${actor} · ${base}` : actor;
+  return base ? `${actor}: ${base}` : actor;
 }
 
 /** Incident history (R06), exactly as recorded by the server. */
@@ -185,28 +218,36 @@ export function IncidentTimeline({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <Card style={style}>
+    <View style={[styles.block, style]}>
       <Txt variant="section" tone="textPrimary">
         Historial de atención
       </Txt>
       <View style={styles.timeline}>
-        {events.map((event) => (
+        {events.map((event, index) => (
           <View key={event.id} style={styles.timelineRow}>
-            <View style={styles.timelineIcon}>
-              <Feather name="check-circle" size={iconSize.sm} color={color.primary} />
+            <View style={styles.timelineRail}>
+              <View style={styles.timelineMark}>
+                <Icon name="check" size={14} tint={color.surface} weight={2.4} />
+              </View>
+              {index < events.length - 1 || nextStep ? <View style={styles.timelineLine} /> : null}
             </View>
             <View style={styles.timelineText}>
-              <Txt variant="bodyStrong" tone="textPrimary">
-                {formatTime(event.createdAt)} · {eventTitle(event)}
-              </Txt>
+              <View style={styles.timelineHead}>
+                <Txt variant="label" tone="textMuted" style={tabular}>
+                  {formatTime(event.createdAt)}
+                </Txt>
+                <Txt variant="bodyStrong" tone="textPrimary" style={styles.flex}>
+                  {eventTitle(event)}
+                </Txt>
+              </View>
               <Txt variant="support">{eventDetail(event)}</Txt>
             </View>
           </View>
         ))}
         {nextStep ? (
           <View style={styles.timelineRow}>
-            <View style={styles.timelineIcon}>
-              <Feather name="circle" size={iconSize.sm} color={color.textMuted} />
+            <View style={styles.timelineRail}>
+              <Diamond size={18} fill={color.warningSurface} stroke={color.sulfurText} />
             </View>
             <View style={styles.timelineText}>
               <Txt variant="bodyStrong" tone="textPrimary">
@@ -217,7 +258,7 @@ export function IncidentTimeline({
           </View>
         ) : null}
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -249,42 +290,22 @@ export function IncidentMap({
       accessibilityLabel="Plano esquemático con la ruta sugerida hacia la referencia del incidente"
     >
       <Svg width="100%" height="100%" viewBox="0 0 340 260" preserveAspectRatio="xMidYMid slice">
-        <Path d="M0 0 H340 V104 C 250 128, 140 76, 0 112 Z" fill={color.mapFillSoft} opacity={0.6} />
-        <Path d="M0 164 C 110 140, 230 190, 340 158 V260 H0 Z" fill={color.mapFillSoft} opacity={0.5} />
+        <Rect x={0} y={0} width={340} height={260} fill={color.mapFill} />
+        <Path d="M10 92 L90 76 L150 120 L214 108 L318 82 L338 96" stroke={color.border} strokeWidth={2} fill="none" />
+        <Path d="M26 206 L120 192 L180 214 L250 196 L320 172 L336 176" stroke={color.border} strokeWidth={2} fill="none" />
         <Path
-          d="M10 92 C 90 70, 150 128, 214 108 S 318 76, 338 96"
-          stroke={color.mapPath}
-          strokeWidth={5}
-          strokeDasharray="12 10"
-          fill="none"
-          strokeLinecap="round"
-        />
-        <Path
-          d="M26 206 C 120 190, 180 220, 250 196 S 320 168, 336 176"
-          stroke={color.mapPath}
-          strokeWidth={5}
-          strokeDasharray="12 10"
-          fill="none"
-          strokeLinecap="round"
-        />
-        <Path
-          d={`M44 224 C 92 206, 120 160, 160 142 S ${end.x - 40} ${end.y + 50}, ${end.x} ${end.y + 18}`}
+          d={`M44 224 L92 206 L120 168 L160 142 L${end.x - 40} ${end.y + 50} L${end.x} ${end.y + 12}`}
           stroke={color.mapTrack}
-          strokeWidth={5}
+          strokeWidth={3}
+          strokeDasharray="10 6"
           fill="none"
-          strokeLinecap="round"
         />
-        <Circle cx={44} cy={224} r={9} fill={color.mapStart} />
-        <Circle cx={44} cy={224} r={13} stroke={color.mapPath} strokeWidth={3} fill="none" />
-        <Path
-          d={`M${end.x} ${end.y - 18} c-7 0-12 5-12 12 0 9 12 22 12 22s12-13 12-22c0-7-5-12-12-12Z`}
-          fill={color.mapEnd}
-        />
-        <Circle cx={end.x} cy={end.y - 6} r={4.4} fill={color.mapPath} />
+        <Polygon points="44,214 54,224 44,234 34,224" fill={color.mapStart} />
+        <Polygon points={`${end.x},${end.y - 14} ${end.x + 14},${end.y} ${end.x},${end.y + 14} ${end.x - 14},${end.y}`} fill={color.mapEnd} stroke={color.surface} strokeWidth={2} />
       </Svg>
       <View style={styles.mapLabel}>
         <Txt variant="caption" tone="textSecondary">
-          Plano esquemático · No usar para navegar
+          Plano esquemático. No usar para navegar.
         </Txt>
       </View>
     </View>
@@ -296,48 +317,58 @@ function timeOf(events: IncidentEvent[], status: IncidentStatus): string | undef
 }
 
 const styles = StyleSheet.create({
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  cardId: { flex: 1 },
-  cardSummary: { marginTop: 12 },
-  cardOwner: { marginTop: 6 },
-  cardFoot: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
+  flex: { flex: 1 },
+  strong: { fontWeight: '600' },
+  right: { textAlign: 'right' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 14,
+    paddingHorizontal: screenPadding,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
+  rowPressed: { backgroundColor: color.surfaceSoft },
+  age: { width: 56, alignItems: 'flex-start' },
+  rowText: { flex: 1, gap: 2 },
+  rowMeta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
+  rowStatus: { alignItems: 'flex-end', gap: 2, maxWidth: 112 },
 
-  cycleList: { marginTop: 12 },
-  cycleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 6, borderRadius: radius.sm },
+  block: { paddingVertical: space.md, borderTopWidth: 1, borderTopColor: color.border },
+  cycleList: { marginTop: 8 },
+  cycleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: 6 },
   cycleRowSelected: { backgroundColor: color.surfaceSoft },
-  cycleIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sm,
-    backgroundColor: color.neutralSurface,
+  cycleMark: {
+    width: 26,
+    height: 26,
+    borderWidth: 2,
+    borderColor: color.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cycleIconDone: { backgroundColor: color.surfaceSoft },
-  cycleIconNext: { backgroundColor: color.surfaceSoft },
+  cycleMarkDone: { backgroundColor: color.thermal, borderColor: color.thermal },
+  cycleMarkNext: { backgroundColor: color.sulfur, borderColor: color.sulfurText },
   cycleText: { flex: 1 },
+  radio: { width: 22, height: 22, borderWidth: 2, borderColor: color.textSecondary, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] },
+  radioOn: { borderColor: color.slab },
+  radioDot: { width: 10, height: 10, backgroundColor: color.slab },
 
-  timeline: { marginTop: 12, gap: space.sm },
-  timelineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  timelineIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sm,
-    backgroundColor: color.surfaceSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  timelineText: { flex: 1, paddingTop: 4 },
+  timeline: { marginTop: 12 },
+  timelineRow: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
+  timelineRail: { width: 22, alignItems: 'center' },
+  timelineMark: { width: 22, height: 22, backgroundColor: color.thermal, alignItems: 'center', justifyContent: 'center' },
+  timelineLine: { flex: 1, width: 2, backgroundColor: color.thermal, marginVertical: 3, minHeight: 12 },
+  timelineText: { flex: 1, paddingBottom: 14 },
+  timelineHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
 
-  map: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: color.mapFill },
+  map: { overflow: 'hidden', backgroundColor: color.mapFill },
   mapLabel: {
     position: 'absolute',
     left: space.sm,
     bottom: space.sm,
     backgroundColor: color.surface,
-    borderRadius: radius.sm,
     paddingVertical: 4,
     paddingHorizontal: 8,
   },
-  pressed: { opacity: 0.8 },
 });

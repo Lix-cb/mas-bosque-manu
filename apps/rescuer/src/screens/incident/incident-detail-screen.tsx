@@ -2,20 +2,23 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
-import { priorityTone, resolutionText, statusTone } from '@/components/incident-parts';
+import { CutButton, CutView } from '@/components/cut';
+import { Diamond } from '@/components/icon';
+import { ageParts, priorityTone, resolutionText, statusTone } from '@/components/incident-parts';
 import { OperationScreen } from '@/components/shell';
-import { Button, Card, IconRow, Notice, Tag, Txt } from '@/components/ui';
+import { Button, IconRow, Notice, Tag, Txt } from '@/components/ui';
 import { formatDateTime, formatTime } from '@/constants/format';
 import { CATEGORY_LABEL, STATUS_LABEL } from '@/constants/incident-status';
 import { useAppState } from '@/hooks/use-app-state';
 import { useIncidentDetail } from '@/hooks/use-incident-detail';
 import type { Incident } from '@/types/models';
-import { color, radius, space } from '@/constants/theme';
+import { color, cut, space, tabular } from '@/constants/theme';
 
 /**
  * R03 · Incident detail. "Aceptar incidente" asks the server to assign it to this
- * rescuer; if someone else got it first, the server says who. Links to R04 (map),
- * R05 (update status) and R06 (follow-up).
+ * rescuer; if someone else got it first, the server says who. While it can still be
+ * accepted, the head of the screen is the obsidian slab with that action. Links to R04
+ * (map), R05 (update status) and R06 (follow-up).
  */
 export default function IncidentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,7 +34,7 @@ export default function IncidentDetailScreen() {
   if (!incident) {
     if (!loaded) {
       return (
-        <OperationScreen title="Detalle del incidente">
+        <OperationScreen title="Detalle del incidente" back="/(tabs)/alertas">
           <Txt variant="support">Consultando el incidente…</Txt>
         </OperationScreen>
       );
@@ -45,6 +48,7 @@ export default function IncidentDetailScreen() {
   const mine = incident.assignee?.id === profile?.id;
   const canUpdate = Boolean(detail && detail.allowedTransitions.some((status) => status !== 'cerrado'));
   const pendingHere = pending.filter((action) => action.folio === incident.folio);
+  const canAccept = Boolean(detail?.canAccept);
 
   const doAccept = async () => {
     setConfirming(false);
@@ -64,27 +68,81 @@ export default function IncidentDetailScreen() {
     }
   };
 
+  const source = incident.source === 'visitante' ? 'App del visitante' : incident.source === 'panel' ? 'Capturado en el panel' : 'Registro de prueba';
+  const received = `Recibido el ${formatDateTime(incident.receivedAt)}. ${CATEGORY_LABEL[incident.category]}, ${source.toLocaleLowerCase('es-MX')}.`;
   const gpsLabel = incident.location
     ? `${incident.location.latitude.toFixed(5)}, ${incident.location.longitude.toFixed(5)}${
-        incident.location.accuracyM !== null ? ` · ±${Math.round(incident.location.accuracyM)} m` : ''
-      } · ${incident.location.source === 'gps' ? 'GPS' : 'última posición conocida'} ${formatTime(incident.location.capturedAt)}`
-    : 'Sin coordenadas: usa la zona reportada';
+        incident.location.accuracyM !== null ? `, ±${Math.round(incident.location.accuracyM)} m` : ''
+      }. ${incident.location.source === 'gps' ? 'GPS' : 'Última posición conocida'} a las ${formatTime(incident.location.capturedAt)}. La posición puede variar bajo vegetación densa.`
+    : 'Sin coordenadas: usa la zona reportada.';
+  const assignment = incident.assignee
+    ? `${mine ? 'Tú' : incident.assignee.displayName}${incident.assignee.teamName ? `, ${incident.assignee.teamName}` : ''}`
+    : 'Sin asignar';
 
   return (
-    <OperationScreen title="Detalle del incidente">
-      <Card tone={PRIORITY_CARD_TONE[incident.priority]}>
-        <View style={styles.tags}>
-          <Tag label={`Prioridad ${incident.priority}`} tone={priorityTone[incident.priority]} />
-          {incident.isTest ? <Tag label="Prueba local" tone="neutral" /> : null}
+    <OperationScreen title="Detalle del incidente" back="/(tabs)/alertas">
+      {canAccept ? (
+        <CutView fill={color.slab} cut={cut.slab} style={styles.slab} accessibilityLabel={`${incident.folio} sin asignar`}>
+          <View style={styles.slabHead}>
+            <Diamond size={16} fill={color.lava} />
+            <Txt variant="label" style={[styles.sulfur, styles.flex, tabular]}>
+              {`Sin asignar desde ${ageParts(incident.receivedAt).words}`}
+            </Txt>
+            <Txt variant="caption" style={styles.onSlabMuted}>
+              {`Prioridad ${incident.priority}`}
+            </Txt>
+          </View>
+          <View style={styles.titleBlock}>
+            <Txt variant="hero" style={[styles.onSlab, tabular]} accessibilityLabel={`Folio ${incident.folio}`}>
+              {incident.folio}
+            </Txt>
+            <Txt variant="section" style={styles.onSlab}>
+              {incident.title}
+            </Txt>
+            <Txt variant="caption" style={styles.onSlabMuted}>
+              {received}
+            </Txt>
+            {incident.isTest ? (
+              <View style={styles.testTag}>
+                <Txt variant="caption" style={styles.testTagText}>
+                  Prueba local
+                </Txt>
+              </View>
+            ) : null}
+          </View>
+          <CutButton
+            fill={color.lava}
+            pressedFill={color.lavaPressed}
+            disabledFill={color.slabRaised}
+            cut={cut.action}
+            onPress={() => setConfirming(true)}
+            disabled={busy}
+            accessibilityLabel={busy ? 'Aceptando…' : 'Aceptar incidente'}
+            accessibilityHint="Pide al servidor que te asigne este incidente"
+            style={styles.accept}
+          >
+            <Txt variant="button" style={styles.acceptLabel}>
+              {busy ? 'Aceptando…' : 'Aceptar incidente'}
+            </Txt>
+          </CutButton>
+        </CutView>
+      ) : (
+        <View style={styles.head}>
+          <View style={styles.tags}>
+            <Tag label={`Prioridad ${incident.priority}`} tone={priorityTone[incident.priority]} />
+            {incident.isTest ? <Tag label="Prueba local" tone="warning" /> : null}
+          </View>
+          <Txt variant="hero" tone="textPrimary" style={[styles.folio, tabular]}>
+            {incident.folio}
+          </Txt>
+          <Txt variant="section" tone="textPrimary">
+            {incident.title}
+          </Txt>
+          <Txt variant="support" style={styles.subtitle}>
+            {received}
+          </Txt>
         </View>
-        <Txt variant="title" tone="textPrimary" style={styles.title}>
-          {incident.folio} · {incident.title}
-        </Txt>
-        <Txt variant="support" style={styles.subtitle}>
-          Recibido {formatDateTime(incident.receivedAt)} · {CATEGORY_LABEL[incident.category]} ·{' '}
-          {incident.source === 'visitante' ? 'App del visitante' : incident.source === 'panel' ? 'Capturado en el panel' : 'Registro de prueba'}
-        </Txt>
-      </Card>
+      )}
 
       {message ? (
         <Notice tone={message.tone} style={styles.notice}>
@@ -102,44 +160,24 @@ export default function IncidentDetailScreen() {
         </Notice>
       ) : null}
 
-      <Card style={styles.facts}>
-        <IconRow icon="map-pin" title="Zona reportada" detail={incident.reference?.isManual ? `${incident.zoneLabel} · elegida a mano` : incident.zoneLabel} />
-        <IconRow icon="activity" title="Descripción" detail={incident.description ?? 'Sin descripción adjunta'} />
+      <View style={styles.facts}>
+        <IconRow icon="senal" title="Zona reportada" detail={incident.reference?.isManual ? `${incident.zoneLabel}, elegida a mano` : incident.zoneLabel} />
+        <IconRow icon="doc" title="Descripción" detail={incident.description ?? 'Sin descripción adjunta'} />
         <IconRow icon="crosshair" title="Ubicación GPS" detail={gpsLabel} />
-        <IconRow
-          icon="user"
-          title="Asignación"
-          detail={incident.assignee ? `${mine ? 'Tú' : incident.assignee.displayName}${incident.assignee.teamName ? ` · ${incident.assignee.teamName}` : ''}` : 'Sin asignar'}
-          tone={mine ? 'success' : 'info'}
-        />
-      </Card>
-
-      <Card tone="soft" style={styles.note}>
-        <Txt variant="support" tone="primaryDeep">
-          La posición puede variar bajo vegetación densa.
-        </Txt>
-      </Card>
+        <IconRow icon="profile" title="Asignación" detail={assignment} tone={mine ? 'success' : 'info'} />
+      </View>
 
       <View style={styles.statusRow}>
-        <Txt variant="support">Estado actual:</Txt>
+        <Txt variant="support">Estado actual</Txt>
         <Tag label={STATUS_LABEL[incident.status]} tone={statusTone[incident.status]} />
         {resolutionText(incident) ? <Txt variant="support">{resolutionText(incident)}</Txt> : null}
       </View>
 
-      {detail?.canAccept ? (
-        <Button
-          label={busy ? 'Aceptando…' : 'Aceptar incidente'}
-          onPress={() => setConfirming(true)}
-          disabled={busy}
-          accessibilityHint="Pide al servidor que te asigne este incidente"
-          style={styles.action}
-        />
-      ) : null}
       <Button
         label="Ver ubicación en mapa"
-        kind={detail?.canAccept ? 'secondary' : 'primary'}
+        kind={canAccept ? 'secondary' : 'primary'}
         onPress={() => router.push(`/incidente/${incident.folio}/mapa`)}
-        style={detail?.canAccept ? styles.actionGap : styles.action}
+        style={styles.action}
       />
       <Button
         label="Actualizar estado"
@@ -157,12 +195,7 @@ export default function IncidentDetailScreen() {
         }
         style={styles.actionGap}
       />
-      <Button
-        label="Ver seguimiento"
-        kind="secondary"
-        onPress={() => router.push(`/incidente/${incident.folio}/seguimiento`)}
-        style={styles.actionGap}
-      />
+      <Button label="Ver seguimiento" kind="secondary" onPress={() => router.push(`/incidente/${incident.folio}/seguimiento`)} style={styles.actionGap} />
       <Button label="Regresar a las alertas" kind="ghost" onPress={() => router.replace('/(tabs)/alertas')} style={styles.actionGap} />
 
       <Modal visible={confirming} transparent animationType="fade" onRequestClose={() => setConfirming(false)}>
@@ -172,10 +205,10 @@ export default function IncidentDetailScreen() {
               ¿Aceptar {incident.folio}?
             </Txt>
             <Txt variant="support" style={styles.dialogBody}>
-              Quedará asignado a ti y el visitante verá que un rescatista aceptó su solicitud. Si otro
-              rescatista lo aceptó antes, el servidor te lo dirá.
+              Quedará asignado a ti y el visitante verá que un rescatista aceptó su solicitud. Si otro rescatista lo
+              aceptó antes, el servidor te lo dirá.
             </Txt>
-            <Button label="Sí, aceptar" onPress={() => void doAccept()} style={styles.dialogAction} />
+            <Button label="Sí, aceptar" kind="danger" onPress={() => void doAccept()} style={styles.dialogAction} />
             <Button label="Volver" kind="secondary" onPress={() => setConfirming(false)} style={styles.dialogActionGap} />
           </Pressable>
         </Pressable>
@@ -186,33 +219,51 @@ export default function IncidentDetailScreen() {
 
 function MissingIncident({ message }: { message?: string }) {
   return (
-    <OperationScreen title="Incidente no disponible">
+    <OperationScreen title="Incidente no disponible" back="/(tabs)/alertas">
       <Notice tone="warning">{message ?? 'No encontramos este incidente. Vuelve a la bandeja para elegir otro.'}</Notice>
       <Button label="Volver a las alertas" onPress={() => router.replace('/(tabs)/alertas')} style={styles.action} />
     </OperationScreen>
   );
 }
 
-const PRIORITY_CARD_TONE = { alta: 'danger', media: 'warning', baja: 'soft' } as const;
-
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  onSlab: { color: color.onSlab },
+  onSlabMuted: { color: color.onSlabMuted },
+  sulfur: { color: color.sulfur },
+  slab: { padding: 18, gap: 14 },
+  slabHead: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+  titleBlock: { gap: 4 },
+  testTag: { alignSelf: 'flex-start', marginTop: 4, paddingVertical: 3, paddingHorizontal: 8, backgroundColor: color.sulfur },
+  testTagText: { color: color.slab, fontWeight: '600' },
+  accept: { height: 56, alignItems: 'center', justifyContent: 'center' },
+  acceptLabel: { color: color.textOnPrimary, fontSize: 17 },
+  head: { paddingBottom: space.md },
   tags: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  title: { marginTop: 12 },
+  folio: { marginTop: 10 },
   subtitle: { marginTop: 6, color: color.textSecondary },
   notice: { marginTop: space.md },
-  facts: { marginTop: space.md },
-  note: { marginTop: space.md },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: space.md, flexWrap: 'wrap' },
-  action: { marginTop: space.md },
+  facts: { marginTop: space.md, paddingTop: 4, borderTopWidth: 1, borderTopColor: color.border },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: space.sm,
+    paddingTop: space.md,
+    borderTopWidth: 1,
+    borderTopColor: color.border,
+    flexWrap: 'wrap',
+  },
+  action: { marginTop: space.lg },
   actionGap: { marginTop: 12 },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(16, 45, 88, 0.45)',
+    backgroundColor: 'rgba(19, 20, 22, 0.55)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: space.lg,
   },
-  dialog: { width: '100%', maxWidth: 360, backgroundColor: color.surface, borderRadius: radius.lg, padding: space.lg },
+  dialog: { width: '100%', maxWidth: 360, backgroundColor: color.surface, padding: space.lg },
   dialogBody: { marginTop: 10 },
   dialogAction: { marginTop: space.lg },
   dialogActionGap: { marginTop: 10 },

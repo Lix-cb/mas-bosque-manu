@@ -1,8 +1,8 @@
-import { Feather } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/buttons';
+import { Icon } from '@/components/icon';
 import { Screen, TopBar } from '@/components/layout';
 import { Txt } from '@/components/typography';
 import { color, space } from '@/constants/theme';
@@ -13,8 +13,10 @@ export default function NotFoundScreen() {
   return (
     <Screen>
       <TopBar title="Pantalla no encontrada" backTo="/(tabs)/inicio" />
-      <Feather name="compass" size={44} color={color.textSecondary} style={styles.glyph} />
-      <Txt variant="display" style={styles.title}>
+      <View style={styles.glyph}>
+        <Icon name="compass" size={40} tint={color.textSecondary} weight={2.2} />
+      </View>
+      <Txt variant="display" accessibilityRole="header" style={styles.title}>
         Esta ruta no existe
       </Txt>
       <Txt variant="body" style={styles.body}>

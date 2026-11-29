@@ -1,9 +1,10 @@
-import { Feather } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Polygon } from 'react-native-svg';
 
+import { Icon, svgA11y } from '@/components/icon';
 import { Txt } from '@/components/typography';
-import { color, iconSize, minTouchTarget, radius, space, typography } from '@/constants/theme';
+import { color, minTouchTarget, resolveFont, space, typography } from '@/constants/theme';
 
 /**
  * Text input with an always-visible label. Optional fields never block an SOS
@@ -27,7 +28,7 @@ export function FormField({
   const [focused, setFocused] = useState(false);
   return (
     <View style={style}>
-      <Txt variant="bodyStrong" style={styles.label}>
+      <Txt variant="label" style={styles.label}>
         {label}
       </Txt>
       <TextInput
@@ -35,15 +36,13 @@ export function FormField({
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={color.textMuted}
+        selectionColor={color.thermal}
+        cursorColor={color.slab}
         multiline={multiline}
         accessibilityLabel={label}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[
-          styles.input,
-          multiline && styles.inputMultiline,
-          focused && styles.inputFocused,
-        ]}
+        style={[styles.input, multiline && styles.inputMultiline, focused && styles.inputFocused]}
       />
     </View>
   );
@@ -65,7 +64,7 @@ export function SelectField({
 }) {
   return (
     <View style={style}>
-      <Txt variant="bodyStrong" style={styles.label}>
+      <Txt variant="label" style={styles.label}>
         {label}
       </Txt>
       <Pressable
@@ -78,7 +77,7 @@ export function SelectField({
         <Txt variant="body" style={valueLabel ? styles.selectValue : styles.selectPlaceholder} numberOfLines={1}>
           {valueLabel ?? placeholder}
         </Txt>
-        <Feather name="chevron-down" size={iconSize.sm} color={color.textSecondary} />
+        <Icon name="chevronDown" size={20} tint={color.textSecondary} />
       </Pressable>
     </View>
   );
@@ -98,21 +97,26 @@ export function SearchInput({
   label?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={style}>
       {label ? (
-        <Txt variant="bodyStrong" style={styles.label}>
+        <Txt variant="label" style={styles.label}>
           {label}
         </Txt>
       ) : null}
-      <View style={styles.searchWrapper}>
-        <Feather name="search" size={iconSize.sm} color={color.textSecondary} />
+      <View style={[styles.searchWrapper, focused && styles.inputFocused]}>
+        <Icon name="search" size={20} tint={color.textSecondary} />
         <TextInput
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={color.textMuted}
+          selectionColor={color.thermal}
+          cursorColor={color.slab}
           accessibilityLabel={label ?? placeholder}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           style={styles.searchInput}
         />
         {value.length > 0 ? (
@@ -120,9 +124,10 @@ export function SearchInput({
             onPress={() => onChangeText('')}
             accessibilityRole="button"
             accessibilityLabel="Limpiar búsqueda"
-            hitSlop={8}
+            hitSlop={12}
+            style={styles.clear}
           >
-            <Feather name="x" size={iconSize.sm} color={color.textSecondary} />
+            <Icon name="close" size={18} tint={color.textSecondary} />
           </Pressable>
         ) : null}
       </View>
@@ -130,7 +135,10 @@ export function SearchInput({
   );
 }
 
-/** Radio list option, used in V07 to pick a reference. */
+/**
+ * Radio list option, used in V07 to pick a reference. The mark is a diamond, the
+ * system's shape for a choice; the selected row also changes its ground and weight.
+ */
 export function RadioRow({
   label,
   detail,
@@ -154,11 +162,12 @@ export function RadioRow({
         pressed && styles.pressed,
       ]}
     >
-      <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
-        {selected ? <View style={styles.radioInner} /> : null}
-      </View>
+      <Svg width={20} height={20} viewBox="0 0 20 20" style={styles.radioMark} {...svgA11y()}>
+        <Polygon points="10,1.5 18.5,10 10,18.5 1.5,10" fill="none" stroke={selected ? color.slab : color.textSecondary} strokeWidth={1.75} />
+        {selected ? <Polygon points="10,5.5 14.5,10 10,14.5 5.5,10" fill={color.slab} /> : null}
+      </Svg>
       <View style={styles.radioText}>
-        <Txt variant="bodyStrong" style={selected ? styles.radioLabelSelected : undefined}>
+        <Txt variant="bodyStrong" style={selected ? styles.radioLabelSelected : styles.radioLabelIdle}>
           {label}
         </Txt>
         {detail ? <Txt variant="support">{detail}</Txt> : null}
@@ -167,21 +176,22 @@ export function RadioRow({
   );
 }
 
+const inputText = resolveFont(typography.body);
+
 const styles = StyleSheet.create({
   label: { marginBottom: space.sm },
   input: {
     minHeight: minTouchTarget,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.border,
     backgroundColor: color.surface,
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: color.textPrimary,
-    ...typography.body,
+    ...inputText,
   },
-  inputMultiline: { minHeight: 84, textAlignVertical: 'top' },
-  inputFocused: { borderColor: color.primary, borderWidth: 2 },
+  inputMultiline: { minHeight: 96, textAlignVertical: 'top' },
+  inputFocused: { borderColor: color.slab },
   select: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   selectValue: { color: color.textPrimary, flex: 1 },
   selectPlaceholder: { color: color.textMuted, flex: 1 },
@@ -190,37 +200,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     minHeight: minTouchTarget,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.border,
     backgroundColor: color.surface,
-    paddingHorizontal: 14,
+    paddingLeft: 14,
+    paddingRight: 4,
   },
-  searchInput: { flex: 1, color: color.textPrimary, paddingVertical: 12, ...typography.body },
+  searchInput: { flex: 1, color: color.textPrimary, paddingVertical: 12, ...inputText },
+  clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   radioRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    borderRadius: radius.md,
     borderWidth: 1,
     padding: 14,
     minHeight: minTouchTarget,
   },
-  radioRowIdle: { backgroundColor: color.surface, borderColor: color.border },
-  radioRowSelected: { backgroundColor: color.surfaceSoft, borderColor: color.surfaceSoft },
-  radioOuter: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    borderColor: color.textSecondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  radioOuterSelected: { borderColor: color.primaryDeep },
-  radioInner: { width: 9, height: 9, borderRadius: 5, backgroundColor: color.primaryDeep },
+  radioRowIdle: { backgroundColor: color.surface, borderColor: color.divider },
+  radioRowSelected: { backgroundColor: color.surfaceSoft, borderColor: color.slab },
+  radioMark: { marginTop: 2 },
   radioText: { flex: 1, gap: 2 },
-  radioLabelSelected: { color: color.primaryDeep },
-  pressed: { opacity: 0.78 },
+  radioLabelIdle: { color: color.textPrimary },
+  radioLabelSelected: { color: color.textPrimary, fontWeight: '700' },
+  pressed: { opacity: 0.85 },
 });

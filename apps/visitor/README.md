@@ -9,8 +9,12 @@ Visitor mobile app. Expo Router · React Native · TypeScript.
   (folio) and accepted by a rescuer.
 - **Location:** foreground GPS with accuracy and time; never blocks the SOS. Without a
   fix, a reference from the downloaded catalog can be picked by hand.
-- **Offline content:** trails, places, signs, kits and tips published from the admin
-  panel, stored on the phone (V11–V14).
+- **Offline content:** trails, places (kits, aid points, risk zones, accesses,
+  viewpoints, geographic references), signs and tips published from the admin panel,
+  stored on the phone (V11–V14). While the park server is in reach the app checks the
+  published version every ~20 s and downloads changes; *Mapa actualizado* (Home and map)
+  lists what changed, risk zones first, until dismissed. Home and the map show when the
+  park published the information the phone has.
 - **Map (V11, V12):** Leaflet in a WebView. The APK carries an offline base map of the
   forest (`assets/map/la-primavera.pmtiles`, Protomaps © OpenStreetMap) and shows it
   with no network, also before any content is downloaded; Expo Go uses the online
@@ -54,7 +58,7 @@ src/
 ├── app/            Navigation (Expo Router): root stack, (tabs), sos/, kit/[id], ajustes
 ├── screens/        onboarding/, home/, sos/, map/, tips/, settings/
 ├── components/     Buttons, cards, notices, fields, plan, tab bar; map/ (Leaflet page, WebView/iframe)
-├── services/       sos-outbox (queue + transport), content-pack, location, geo-utils, server, storage
+├── services/       sos-outbox (queue + transport), content-pack, pack-changes, location, geo-utils, server, storage
 ├── context/        app-state.tsx (reachability, outbox, content, location)
 ├── data/           report-presentation.ts (V08 texts from the real request state)
 ├── constants/      theme.ts, reference-categories.ts

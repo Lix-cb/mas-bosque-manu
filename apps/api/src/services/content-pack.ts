@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 
-import { selectRows, type Queryable, type RowDataPacket } from '../db/pool.ts';
+import { execute, selectOne, selectRows, type Queryable, type RowDataPacket } from '../db/pool.ts';
 import { loadGeo, type GeoCollection } from './geo.ts';
+
+/** Kinds of points on the map. Signs are category 'senal'; every other kind is a place. */
+export const POINT_KINDS = ['kit', 'auxilio', 'riesgo', 'acceso', 'mirador', 'referencia', 'otro', 'senal'] as const;
+export type PointKind = (typeof POINT_KINDS)[number];
 
 /**
  * Everything the visitor app stores for offline use: published trails, places,
@@ -10,6 +14,8 @@ import { loadGeo, type GeoCollection } from './geo.ts';
 export type ContentPackDto = {
   version: string;
   generatedAt: string;
+  /** When this version became available to visitors; null before migration 003. */
+  publishedAt: string | null;
   plan: { kind: 'esquematico'; label: string; source: string };
   /** OpenStreetMap paths and boundary (ODbL); null if the file is not installed. */
   geo: GeoCollection | null;
@@ -30,7 +36,7 @@ export type ContentPackDto = {
     id: string;
     trailId: string | null;
     category: 'lugar' | 'senal';
-    kind: 'kit' | 'mirador' | 'acceso' | 'senal' | 'otro';
+    kind: PointKind;
     name: string;
     summary: string;
     description: string;
@@ -75,7 +81,7 @@ type PointRow = RowDataPacket & {
   id: string;
   trail_id: string | null;
   category: 'lugar' | 'senal';
-  kind: 'kit' | 'mirador' | 'acceso' | 'senal' | 'otro';
+  kind: PointKind;
   name: string;
   summary: string;
   description: string;
@@ -100,7 +106,14 @@ type TipRow = RowDataPacket & {
   revision: number;
 };
 
-export async function buildContentPack(db: Queryable): Promise<ContentPackDto> {
+/**
+ * Builds the pack from the published records. The first time a version is seen, its
+ * publication time is recorded (`content_releases`); admin changes pass their author.
+ */
+export async function buildContentPack(
+  db: Queryable,
+  options: { publishedBy?: number | null } = {},
+): Promise<ContentPackDto> {
   const trails = await selectRows<TrailRow>(
     db,
     `SELECT id, name, summary, description, difficulty, distance_label, duration_label, map_x, map_y,
@@ -182,5 +195,45 @@ export async function buildContentPack(db: Queryable): Promise<ContentPackDto> {
 
   // The version only changes when the published content changes.
   const version = createHash('sha1').update(JSON.stringify(data)).digest('hex').slice(0, 16);
-  return { version, generatedAt: new Date().toISOString(), ...data };
+  const publishedAt = await releaseTime(db, version, options.publishedBy ?? null);
+  return { version, generatedAt: new Date().toISOString(), publishedAt, ...data };
+}
+
+/**
+ * Records the content after an admin change, so the publication time is the time of
+ * the change and not of the first phone that asks for it.
+ */
+export async function recordContentRelease(
+  db: Queryable,
+  publishedBy: number,
+): Promise<{ version: string; publishedAt: string | null }> {
+  const pack = await buildContentPack(db, { publishedBy });
+  return { version: pack.version, publishedAt: pack.publishedAt };
+}
+
+type ReleaseRow = RowDataPacket & { version: string; published_at: Date };
+
+/** Publication time of `version`; a version that is not the latest one starts now. */
+async function releaseTime(db: Queryable, version: string, publishedBy: number | null): Promise<string | null> {
+  try {
+    const latest = await selectOne<ReleaseRow>(
+      db,
+      'SELECT version, published_at FROM content_releases ORDER BY published_at DESC, version LIMIT 1',
+    );
+    if (latest?.version === version) return latest.published_at.toISOString();
+    // Content can go back to an earlier state (publish, then retire): that version is
+    // published again, now.
+    await execute(
+      db,
+      `INSERT INTO content_releases (version, published_at, published_by) VALUES (?, UTC_TIMESTAMP(3), ?)
+       ON DUPLICATE KEY UPDATE published_at = VALUES(published_at), published_by = VALUES(published_by)`,
+      [version, publishedBy],
+    );
+    const row = await selectOne<ReleaseRow>(db, 'SELECT version, published_at FROM content_releases WHERE version = ?', [version]);
+    return row ? row.published_at.toISOString() : null;
+  } catch (error) {
+    // Before migration 003 the table does not exist: the pack still works, without a date.
+    if ((error as { code?: string }).code === 'ER_NO_SUCH_TABLE') return null;
+    throw error;
+  }
 }

@@ -2,7 +2,7 @@
 
 export function formatTime(iso: string | null | undefined): string {
   if (!iso) return '--:--';
-  return new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
@@ -26,4 +26,17 @@ export function normalizeText(value: string): string {
     .replace(/[̀-ͯ]/g, '')
     .toLocaleLowerCase('es-MX')
     .trim();
+}
+
+/**
+ * Server summaries join facts with a middle dot ("Ruta de muestra · Pendiente de validar");
+ * the screens show them as sentences.
+ */
+export function asSentences(text: string): string {
+  return text
+    .split('·')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toLocaleUpperCase('es-MX') + part.slice(1))
+    .join('. ');
 }

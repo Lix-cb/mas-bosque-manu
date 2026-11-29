@@ -7,9 +7,12 @@ import {
   fetchPackVersion,
   isStoredPack,
   type CatalogEntry,
+  type ContentPack,
+  type PackVersion,
   type StoredPack,
 } from '@/services/content-pack';
 import { newRequestIds } from '@/services/ids';
+import { diffPacks, isPackUpdate, mergeUpdates, type PackUpdate } from '@/services/pack-changes';
 import {
   getFreshFix,
   getLastKnownFix,
@@ -55,6 +58,11 @@ export type AppStateValue = {
   downloadPack: () => Promise<boolean>;
   /** Downloads published changes if the saved copy is out of date (no-op offline). */
   checkForContentUpdate: () => Promise<void>;
+  /** The server publishes a version the phone has not saved yet (an update is available). */
+  availableUpdate: PackVersion | null;
+  /** What the last updates changed, until the visitor dismisses the notice. */
+  packUpdate: PackUpdate | null;
+  dismissPackUpdate: () => Promise<void>;
   cancelDownload: () => void;
   deletePack: () => Promise<void>;
 
@@ -106,6 +114,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [health, setHealth] = useState<ServerHealth | null>(null);
   const [packStatus, setPackStatus] = useState<PackStatus>('cargando');
   const [stored, setStored] = useState<StoredPack | null>(null);
+  const [remote, setRemote] = useState<PackVersion | null>(null);
+  const [packUpdate, setPackUpdate] = useState<PackUpdate | null>(null);
   const [download, setDownload] = useState<DownloadState>({ status: 'inactivo' });
   const [locationStatus, setLocationStatus] = useState<LocationStatus | null>(null);
   const [fix, setFix] = useState<FixState>({ status: 'inactivo' });
@@ -123,6 +133,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, [stored]);
   const downloadAbort = useRef<AbortController | null>(null);
   const lastVersionCheck = useRef(0);
+  const updating = useRef(false);
+  const packUpdateRef = useRef<PackUpdate | null>(null);
   const fixRunning = useRef(false);
 
   useEffect(() => outbox.subscribe(setRecords), []);
@@ -139,6 +151,48 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setPackStatus('guardado');
   }, []);
 
+  const rememberRemote = useCallback((next: PackVersion) => {
+    setRemote((previous) =>
+      previous && previous.version === next.version && previous.publishedAt === next.publishedAt ? previous : next,
+    );
+  }, []);
+
+  /**
+   * Saves a copy from the server and, when it replaces an older one, records what
+   * changed so the app can show the "Mapa actualizado" notice. The first download has
+   * nothing to compare with, so it shows no notice.
+   */
+  const storePack = useCallback(
+    async (pack: ContentPack, onWritten?: () => void) => {
+      const previous = storedRef.current?.pack ?? null;
+      const receivedAt = new Date().toISOString();
+      await saveStoredPack({ pack, downloadedAt: receivedAt, serverUrl: serverAddress.current }, onWritten);
+      rememberRemote({ version: pack.version, publishedAt: pack.publishedAt ?? null });
+      if (!previous || previous.version === pack.version) return;
+      const diff = diffPacks(previous, pack);
+      if (diff.changes.length === 0 && diff.tips.length === 0) return;
+      const next = mergeUpdates(packUpdateRef.current, {
+        version: pack.version,
+        publishedAt: pack.publishedAt ?? null,
+        receivedAt,
+        ...diff,
+      });
+      // Something added and removed again before the visitor looked: nothing left to tell.
+      const empty = next.changes.length === 0 && next.tips.length === 0;
+      packUpdateRef.current = empty ? null : next;
+      setPackUpdate(empty ? null : next);
+      // The copy is already saved; losing the notice is not worth an error.
+      await (empty ? removeItem(STORAGE_KEYS.packUpdate) : writeJson(STORAGE_KEYS.packUpdate, next)).catch(() => undefined);
+    },
+    [rememberRemote, saveStoredPack],
+  );
+
+  const dismissPackUpdate = useCallback(async () => {
+    packUpdateRef.current = null;
+    setPackUpdate(null);
+    await removeItem(STORAGE_KEYS.packUpdate);
+  }, []);
+
   const downloadPack = useCallback(async () => {
     downloadAbort.current?.abort();
     const controller = new AbortController();
@@ -147,9 +201,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     try {
       const pack = await fetchContentPack(serverAddress.current, controller.signal);
       setDownload({ status: 'descargando', step: 2 });
-      await saveStoredPack({ pack, downloadedAt: new Date().toISOString(), serverUrl: serverAddress.current }, () =>
-        setDownload({ status: 'descargando', step: 3 }),
-      );
+      await storePack(pack, () => setDownload({ status: 'descargando', step: 3 }));
       setDownload({ status: 'inactivo' });
       return true;
     } catch (error) {
@@ -167,7 +219,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     } finally {
       if (downloadAbort.current === controller) downloadAbort.current = null;
     }
-  }, [saveStoredPack]);
+  }, [storePack]);
 
   const cancelDownload = useCallback(() => {
     downloadAbort.current?.abort();
@@ -175,23 +227,35 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setDownload({ status: 'inactivo' });
   }, []);
 
-  /** Downloads published changes in the background when a copy already exists. */
+  /**
+   * Downloads published changes in the background when a copy already exists. While
+   * the server is in reach this runs every ~20 s, so an update published in the panel
+   * reaches an open app within seconds.
+   */
   const updatePackIfChanged = useCallback(async () => {
     const current = storedRef.current;
-    if (!current || downloadAbort.current) return;
-    lastVersionCheck.current = Date.now();
-    const version = await fetchPackVersion(serverAddress.current);
-    if (!version || version === current.pack.version) return;
+    if (!current || downloadAbort.current || updating.current) return;
+    updating.current = true;
     try {
-      const pack = await fetchContentPack(serverAddress.current);
-      await saveStoredPack({ pack, downloadedAt: new Date().toISOString(), serverUrl: serverAddress.current });
-    } catch {
-      // Keep the previous copy; the next check will try again.
+      lastVersionCheck.current = Date.now();
+      const version = await fetchPackVersion(serverAddress.current);
+      if (!version) return;
+      rememberRemote(version);
+      if (version.version === current.pack.version) return;
+      try {
+        await storePack(await fetchContentPack(serverAddress.current));
+      } catch {
+        // Keep the previous copy; the notice offers to download, and the next check retries.
+      }
+    } finally {
+      updating.current = false;
     }
-  }, [saveStoredPack]);
+  }, [rememberRemote, storePack]);
 
   const deletePack = useCallback(async () => {
-    await removeItem(STORAGE_KEYS.contentPack);
+    await Promise.all([removeItem(STORAGE_KEYS.contentPack), removeItem(STORAGE_KEYS.packUpdate)]);
+    packUpdateRef.current = null;
+    setPackUpdate(null);
     setStored(null);
     setPackStatus('sin_copia');
   }, []);
@@ -319,9 +383,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const resetLocalData = useCallback(async () => {
     await Promise.all([
       removeItem(STORAGE_KEYS.contentPack),
+      removeItem(STORAGE_KEYS.packUpdate),
       removeItem(STORAGE_KEYS.onboarding),
       outbox.clearFinished(),
     ]);
+    packUpdateRef.current = null;
+    setPackUpdate(null);
     setStored(null);
     setPackStatus('sin_copia');
     setOnboarded(false);
@@ -332,9 +399,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [savedUrl, savedPack, savedOnboarding] = await Promise.all([
+      const [savedUrl, savedPack, savedUpdate, savedOnboarding] = await Promise.all([
         readJson(STORAGE_KEYS.serverUrl, (value): value is string => typeof value === 'string'),
         readJson(STORAGE_KEYS.contentPack, isStoredPack),
+        readJson(STORAGE_KEYS.packUpdate, isPackUpdate),
         readJson(STORAGE_KEYS.onboarding, (value): value is boolean => typeof value === 'boolean'),
         outbox.load(),
       ]);
@@ -343,6 +411,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setCustomUrl(savedUrl);
         serverAddress.current = savedUrl;
       }
+      // Set before the first server check, so a quick update merges with the saved notice.
+      storedRef.current = savedPack;
+      packUpdateRef.current = savedPack ? savedUpdate : null;
+      setPackUpdate(savedPack ? savedUpdate : null);
       setStored(savedPack);
       setPackStatus(savedPack ? 'guardado' : 'sin_copia');
       setOnboarded(Boolean(savedOnboarding));
@@ -377,6 +449,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [appActive, checkServerNow, ready]);
 
+  const availableUpdate = remote && stored && remote.version !== stored.pack.version ? remote : null;
+
   const hasOpenDelivered = records.some((record) => record.delivery === 'recibida' && isOpen(record));
   useEffect(() => {
     if (!appActive || !hasOpenDelivered) return;
@@ -398,6 +472,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       download,
       downloadPack,
       checkForContentUpdate: updatePackIfChanged,
+      availableUpdate,
+      packUpdate,
+      dismissPackUpdate,
       cancelDownload,
       deletePack,
       locationStatus,
@@ -433,6 +510,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       download,
       downloadPack,
       updatePackIfChanged,
+      availableUpdate,
+      packUpdate,
+      dismissPackUpdate,
       cancelDownload,
       deletePack,
       locationStatus,

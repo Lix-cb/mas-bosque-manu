@@ -1,20 +1,21 @@
-import { Feather } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { color, radius, typography } from '@/constants/theme';
+import { Diamond, Icon, type IconName } from '@/components/icon';
+import { color, fonts } from '@/constants/theme';
 
-/** Tab icon. The active tab gets a light blue pill behind the icon. */
-export function TabBarIcon({
-  name,
-  focused,
-}: {
-  name: ComponentProps<typeof Feather>['name'];
-  focused: boolean;
-}) {
+/**
+ * Tab icon on a square jal-deep indicator when the tab is active (Material 3 nav bar).
+ * `alert` adds a lava diamond: there is an alert nobody has taken.
+ */
+export function TabBarIcon({ name, focused, alert = false }: { name: IconName; focused: boolean; alert?: boolean }) {
   return (
-    <View style={[styles.pill, focused && styles.pillActive]}>
-      <Feather name={name} size={21} color={focused ? color.primary : color.textSecondary} />
+    <View style={[styles.indicator, focused && styles.indicatorActive]}>
+      <Icon name={name} size={22} tint={focused ? color.textPrimary : color.textMuted} weight={focused ? 2.2 : 1.8} />
+      {alert ? (
+        <View style={styles.alert}>
+          <Diamond size={12} fill={color.lava} stroke={color.surface} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -25,29 +26,23 @@ export function TabBarIcon({
  */
 export function TabBarLabel({ focused, children }: { focused: boolean; children: string }) {
   return (
-    <Text
-      allowFontScaling={false}
-      style={[styles.label, { color: focused ? color.primary : color.textSecondary }]}
-    >
+    <Text allowFontScaling={false} style={[styles.label, focused ? styles.labelActive : styles.labelIdle]}>
       {children}
     </Text>
   );
 }
 
 const styles = StyleSheet.create({
+  indicator: { width: 58, height: 32, alignItems: 'center', justifyContent: 'center' },
+  indicatorActive: { backgroundColor: color.surfaceSoft },
+  alert: { position: 'absolute', top: 2, right: 13 },
   label: {
-    ...typography.caption,
-    fontWeight: '600',
-    lineHeight: 15,
+    fontSize: 12.5,
+    lineHeight: 16,
     textAlign: 'center',
     includeFontPadding: false,
+    marginTop: 2,
   },
-  pill: {
-    minWidth: 56,
-    paddingVertical: 4,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillActive: { backgroundColor: color.surfaceSoft },
+  labelActive: { fontFamily: fonts.semibold, color: color.textPrimary },
+  labelIdle: { fontFamily: fonts.medium, color: color.textMuted },
 });

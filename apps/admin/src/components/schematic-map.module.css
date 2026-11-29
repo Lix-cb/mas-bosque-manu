@@ -1,8 +1,9 @@
 .map {
+  --map-ground: #e1ded7;
   position: relative;
-  border-radius: var(--radius-md);
   overflow: hidden;
-  background: #d9ecd6;
+  background: var(--map-ground);
+  border: 1px solid var(--jal-line);
   aspect-ratio: 2 / 1;
   min-height: 240px;
 }
@@ -17,11 +18,11 @@
 .layerChip,
 .disclaimer {
   position: absolute;
-  background: var(--surface);
-  border-radius: var(--radius-sm);
-  padding: 6px 12px;
-  font-size: 12px;
-  color: var(--text-secondary);
+  background: var(--jal-light);
+  padding: 5px 10px;
+  font-size: var(--step-caption);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .layerChip {
@@ -34,36 +35,36 @@
   bottom: var(--space-md);
 }
 
+/* Square markers: obsidian, lava when selected. */
 .pin {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid var(--surface);
-  background: var(--admin);
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--jal-light);
+  background: var(--obsidian);
   display: grid;
   place-items: center;
   padding: 0;
-  box-shadow: 0 2px 6px rgba(36, 26, 58, 0.25);
 }
 
 .pin:hover {
   background: var(--admin-deep);
 }
 
-.pinSelected {
-  width: 34px;
-  height: 34px;
+.pinSelected,
+.pinSelected:hover {
+  width: 32px;
+  height: 32px;
   border-width: 3px;
-  background: var(--danger);
+  background: var(--lava);
 }
 
 .pinDot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
-  background: var(--surface);
+  background: var(--jal-light);
+  transform: rotate(45deg);
 }
 
 @media (max-width: 640px) {

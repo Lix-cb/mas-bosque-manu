@@ -12,12 +12,10 @@ export default function NotFoundScreen() {
   const signedIn = useAppState().session === 'activa';
 
   return (
-    <OperationScreen title="Ruta no encontrada" showActions={signedIn}>
+    <OperationScreen title="Ruta no encontrada">
       <Notice tone="warning">{`No hay una pantalla para «${pathname}».`}</Notice>
       <Txt variant="support" style={styles.body}>
-        {signedIn
-          ? 'Vuelve a la bandeja de alertas para continuar.'
-          : 'Inicia sesión para continuar.'}
+        {signedIn ? 'Vuelve a la bandeja de alertas para continuar.' : 'Inicia sesión para continuar.'}
       </Txt>
       <Button
         label={signedIn ? 'Volver a las alertas' : 'Ir al inicio de sesión'}

@@ -1,4 +1,4 @@
-import { Compass, Lock, RotateCw, TriangleAlert, Wifi } from 'lucide-react';
+import { Compass, Lock, RotateCw, TriangleAlert, Wifi } from '../components/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Button, Card, ListRow, Notice, PageHead, Tag } from '../components/ui';

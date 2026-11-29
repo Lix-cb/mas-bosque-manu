@@ -1,75 +1,140 @@
-import { Platform, type TextStyle } from 'react-native';
+import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 
 /**
- * Design tokens for the rescuer app, taken from frames R01–R09 of the Figma board.
+ * Caldera: the volcanic materials of Bosque La Primavera. Pale jal (pumice) for
+ * everything calm, one obsidian slab for the alert that needs a person now, lava for
+ * what nobody has taken yet, sulfur for what is pending, and the turquoise of the hot
+ * springs for what is confirmed, assigned to you and positions.
  */
 export const color = {
-  // Operations header
-  headerNavy: '#102D58',
-  headerCard: '#1C4876',
-  primary: '#2563EB',
-  primaryDeep: '#173B73',
+  // Jal: ground, surfaces and rules
+  background: '#E5E3DE',
+  surface: '#F1F0EC',
+  surfaceSoft: '#D4D1C9',
+  border: '#C4C0B6',
+  divider: '#D4D1C9',
 
-  // Surfaces
-  background: '#F4F7FC',
-  surface: '#FFFFFF',
-  surfaceSoft: '#EAF2FF',
+  // Obsidian slab
+  slab: '#131416',
+  slabRaised: '#22252A',
+  slabLine: '#3A3D43',
+  onSlab: '#ECEBE7',
+  onSlabMuted: '#ABACA8',
+  headerNavy: '#131416',
+  headerCard: '#22252A',
+  textOnDark: '#ECEBE7',
+  textOnDarkMuted: '#ABACA8',
 
-  // Text
-  textPrimary: '#102D58',
-  textBody: '#1F2D3D',
-  textSecondary: '#5B6B82',
-  textMuted: '#8494A8',
-  textOnDark: '#FFFFFF',
-  textOnDarkMuted: '#B9CBE4',
+  // Ink
+  textPrimary: '#18191B',
+  textBody: '#18191B',
+  textSecondary: '#46484C',
+  textMuted: '#5A5C60',
+  textOnPrimary: '#FFFFFF',
 
-  // Lines
-  border: '#DBE5F2',
-  divider: '#E6EDF7',
+  // Materials with meaning
+  lava: '#CF3519',
+  lavaPressed: '#AD2911',
+  lavaText: '#A92911',
+  sulfur: '#E8B908',
+  sulfurPressed: '#D6AA06',
+  sulfurText: '#6E5500',
+  thermal: '#0B6B5F',
+  thermalBright: '#34C3AD',
 
-  // Priority and status colors
-  danger: '#D93636',
-  dangerSurface: '#FDECEC',
-  dangerBorder: '#F9D6D6',
-  warning: '#92600C',
-  warningSurface: '#FFF3D6',
-  warningBorder: '#F2E0BD',
-  success: '#146B45',
-  successSurface: '#E7F3EA',
-  successBorder: '#DAEBE0',
-  infoSurface: '#EAF2FF',
-  infoBorder: '#D0DBEE',
-  neutralSurface: '#EEF2F7',
+  // Roles used across the screens
+  primary: '#131416',
+  primaryDeep: '#18191B',
+  primaryPressed: '#2B2E33',
+  danger: '#CF3519',
+  dangerText: '#A92911',
+  dangerSurface: '#F2DCD5',
+  dangerBorder: '#DDA595',
+  warning: '#6E5500',
+  warningSurface: '#F0E3AE',
+  warningBorder: '#D9C26A',
+  success: '#0B6B5F',
+  successSurface: '#D5E0DB',
+  successBorder: '#9DBDB4',
+  infoSurface: '#F1F0EC',
+  infoBorder: '#C4C0B6',
+  neutralSurface: '#D4D1C9',
 
-  // Schematic map
-  mapFill: '#D7E8D4',
-  mapFillSoft: '#C6DDC3',
-  mapTrack: '#2563EB',
-  mapPath: '#FFFFFF',
-  mapStart: '#146B45',
-  mapEnd: '#D93636',
+  // Plans and the frame of the offline map while it loads
+  mapFill: '#E1DED7',
+  mapFillSoft: '#D4D1C9',
+  mapTrack: '#131416',
+  mapPath: '#F1F0EC',
+  mapStart: '#0B6B5F',
+  mapEnd: '#CF3519',
 } as const;
 
+export type ColorToken = keyof typeof color;
+
 export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
-export const radius = { sm: 8, md: 12, lg: 20, pill: 999 } as const;
+
+/**
+ * Square corners everywhere. Only the obsidian slab, lava actions and map tiles get a
+ * cut (chamfered) corner, drawn by `components/cut.tsx`.
+ */
+export const radius = { sm: 0, md: 0, lg: 0, pill: 0 } as const;
+export const cut = { slab: 16, action: 10, small: 8 } as const;
 export const iconSize = { sm: 20, md: 24, lg: 32 } as const;
 
-export const screenPadding = 20;
+export const screenPadding = 18;
 export const controlHeight = 52;
 export const minTouchTarget = 48;
 
-const family = Platform.select({
-  android: 'sans-serif',
-  ios: 'System',
-  default: 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-});
-const familyMedium = Platform.select({
-  android: 'sans-serif-medium',
-  ios: 'System',
-  default: 'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-});
+/**
+ * Geologica (SIL Open Font License), bundled in `assets/fonts` and loaded in the root
+ * layout. Android needs one file per style, so each weight is its own family and the
+ * sharp-terminal cuts are separate files used for titles and large figures.
+ */
+export const fonts = {
+  regular: 'Geologica-Regular',
+  medium: 'Geologica-Medium',
+  semibold: 'Geologica-SemiBold',
+  bold: 'Geologica-Bold',
+  extrabold: 'Geologica-ExtraBold',
+  sharpBold: 'Geologica-SharpBold',
+  sharpExtrabold: 'Geologica-SharpExtraBold',
+} as const;
+
+export const fontFiles = {
+  [fonts.regular]: require('../../assets/fonts/Geologica-Regular.ttf'),
+  [fonts.medium]: require('../../assets/fonts/Geologica-Medium.ttf'),
+  [fonts.semibold]: require('../../assets/fonts/Geologica-SemiBold.ttf'),
+  [fonts.bold]: require('../../assets/fonts/Geologica-Bold.ttf'),
+  [fonts.extrabold]: require('../../assets/fonts/Geologica-ExtraBold.ttf'),
+  [fonts.sharpBold]: require('../../assets/fonts/Geologica-SharpBold.ttf'),
+  [fonts.sharpExtrabold]: require('../../assets/fonts/Geologica-SharpExtraBold.ttf'),
+};
+
+const SHARP = new Set<string>([fonts.sharpBold, fonts.sharpExtrabold]);
+
+function familyFor(weight: TextStyle['fontWeight'], sharp: boolean): string {
+  const value = weight === 'bold' ? 700 : weight === 'normal' || weight === undefined ? 400 : Number(weight);
+  if (value >= 800) return sharp ? fonts.sharpExtrabold : fonts.extrabold;
+  if (value >= 700) return sharp ? fonts.sharpBold : fonts.bold;
+  if (value >= 600) return fonts.semibold;
+  if (value >= 500) return fonts.medium;
+  return fonts.regular;
+}
+
+/**
+ * Turns a `fontWeight` in a style into the matching Geologica file. A bundled font has
+ * no bold of its own, so leaving `fontWeight` in place would make Android fake it.
+ */
+export function resolveFont(style: StyleProp<TextStyle>): TextStyle {
+  const flat = StyleSheet.flatten(style) ?? {};
+  if (flat.fontWeight === undefined) return flat;
+  const sharp = SHARP.has(String(flat.fontFamily));
+  const { fontWeight, ...rest } = flat;
+  return { ...rest, fontFamily: familyFor(fontWeight, sharp) };
+}
 
 type Variant =
+  | 'hero'
   | 'display'
   | 'title'
   | 'section'
@@ -77,29 +142,34 @@ type Variant =
   | 'body'
   | 'bodyStrong'
   | 'support'
+  | 'label'
   | 'caption'
   | 'overline'
   | 'button';
 
+/**
+ * Six steps: 44 (folio and large figures), 28 (titles and ages), 19, 16 (body), 14
+ * (labels and supporting text) and 12.5 (captions). Sizes are in sp.
+ */
 export const typography: Record<Variant, TextStyle> = {
-  display: { fontFamily: familyMedium, fontSize: 26, lineHeight: 32, fontWeight: '700' },
-  title: { fontFamily: familyMedium, fontSize: 22, lineHeight: 27, fontWeight: '700' },
-  section: { fontFamily: familyMedium, fontSize: 19, lineHeight: 24, fontWeight: '700' },
-  subtitle: { fontFamily: familyMedium, fontSize: 16, lineHeight: 21, fontWeight: '600' },
-  body: { fontFamily: family, fontSize: 15, lineHeight: 21, fontWeight: '400' },
-  bodyStrong: { fontFamily: familyMedium, fontSize: 15, lineHeight: 21, fontWeight: '600' },
-  support: { fontFamily: family, fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  caption: { fontFamily: family, fontSize: 12, lineHeight: 16, fontWeight: '400' },
-  overline: { fontFamily: familyMedium, fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.7 },
-  button: { fontFamily: familyMedium, fontSize: 16, lineHeight: 20, fontWeight: '600' },
+  hero: { fontFamily: fonts.sharpExtrabold, fontSize: 44, lineHeight: 48, letterSpacing: -0.9 },
+  display: { fontFamily: fonts.sharpBold, fontSize: 28, lineHeight: 33, letterSpacing: -0.4 },
+  title: { fontFamily: fonts.sharpBold, fontSize: 28, lineHeight: 33, letterSpacing: -0.4 },
+  section: { fontFamily: fonts.semibold, fontSize: 19, lineHeight: 25 },
+  subtitle: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 23 },
+  body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 23 },
+  bodyStrong: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 23 },
+  support: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
+  label: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19 },
+  caption: { fontFamily: fonts.medium, fontSize: 12.5, lineHeight: 17 },
+  overline: { fontFamily: fonts.semibold, fontSize: 12.5, lineHeight: 17, letterSpacing: 0.2 },
+  button: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20 },
 };
 
+/** Tabular figures for ages, times and counts that change in place. */
+export const tabular: TextStyle = { fontVariant: ['tabular-nums'] };
+
+/** Flat world: depth comes from the obsidian slab and the jal tones, not from shadows. */
 export const elevation = {
-  card: {
-    shadowColor: '#0B2545',
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
-  },
+  card: {},
 } as const;

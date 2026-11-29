@@ -17,6 +17,12 @@ Rescuer mobile app. Expo Router · React Native · TypeScript.
   are downloaded from the API once a day and kept on the phone. The base map file is
   rebuilt with `npm run geo:basemap` in `apps/api`; `plugins/with-offline-basemap.js`
   copies it into the APK at `npx expo prebuild`.
+- **Park references on the maps:** the trails, kits, aid points, risk zones, accesses
+  and signs the admin publishes come from the visitor's content pack, are checked every
+  ~15 s while the server is in reach (also before signing in) and kept on the phone for
+  offline use. They are drawn as smaller pins under the incidents, with a legend; a tap
+  shows the details (a kit's stock, a risk zone's description). After an update,
+  *Mapa actualizado* appears in the inbox and on the Mapa tab until dismissed.
 
 ## Run
 
@@ -47,9 +53,11 @@ npx expo export --platform android
 src/
 ├── app/            Navigation (Expo Router): protected root stack, (tabs), incidente/[id]/…
 ├── screens/        auth/, alerts/, incident/, map/, cases/, profile/, sync/
-├── components/     Operations header, UI kit, incident card, cycle, timeline, plan, map/ (Leaflet), server settings
-├── services/       api.ts (HTTP client), server.ts, storage.ts (secure token, pending changes)
-├── context/        app-state.tsx (session, inbox, pending changes)
+├── components/     Operations header, UI kit, incident card, cycle, timeline, plan, map/ (Leaflet), server settings,
+│                   park-references.tsx (map update notice, reference card, legend)
+├── services/       api.ts (HTTP client), server.ts, storage.ts (secure token, pending changes, references),
+│                   content-pack.ts (park references and their pins), pack-changes.ts (same file as the visitor's)
+├── context/        app-state.tsx (session, inbox, pending changes, park references)
 ├── constants/      theme.ts, incident-status.ts, format.ts
 ├── types/          models.ts
 └── hooks/          use-app-state.ts, use-incident-detail.ts, use-geo.ts (stored paths layer)

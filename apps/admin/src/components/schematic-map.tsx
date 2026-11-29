@@ -11,9 +11,9 @@ export type MapPoint = {
 };
 
 /**
- * Schematic plan for A05. No map SDK and no projected coordinates: shapes that follow
- * the mockup, markers at the plan positions stored in the database, and the
- * "Plano esquemático" label drawn on the canvas.
+ * Schematic plan for A05, used when the geographic map is not available. No map SDK
+ * and no projected coordinates: drawn contours, markers at the plan positions stored in
+ * the database, and the "Plano esquemático" label drawn on the canvas.
  */
 export function SchematicMap({
   points,
@@ -28,45 +28,11 @@ export function SchematicMap({
 }) {
   return (
     <div className={styles.map}>
-      <svg
-        viewBox="0 0 600 300"
-        preserveAspectRatio="xMidYMid slice"
-        className={styles.canvas}
-        aria-hidden
-      >
-        <rect x={0} y={0} width={600} height={300} fill="#D9ECD6" />
-        <path d="M0 0 H600 V108 C 470 136, 250 78, 0 116 Z" fill="#C6DFC2" opacity={0.75} />
-        <path d="M0 196 C 180 168, 400 224, 600 188 V300 H0 Z" fill="#C6DFC2" opacity={0.6} />
-        <path
-          d="M-10 104 C 110 78, 210 150, 320 126 S 500 82, 610 108"
-          stroke="#FFFFFF"
-          strokeWidth={6}
-          strokeDasharray="14 12"
-          fill="none"
-          strokeLinecap="round"
-        />
-        <path
-          d="M-10 238 C 140 214, 260 252, 390 222 S 540 182, 610 198"
-          stroke="#FFFFFF"
-          strokeWidth={6}
-          strokeDasharray="14 12"
-          fill="none"
-          strokeLinecap="round"
-        />
-        <path
-          d="M80 220 C 170 196, 220 160, 290 152 C 380 142, 450 112, 520 62"
-          stroke="var(--admin)"
-          strokeWidth={6}
-          fill="none"
-          strokeLinecap="round"
-        />
-        <circle cx={80} cy={220} r={11} fill="#2563EB" />
-        <circle cx={290} cy={152} r={11} fill="#146B45" />
-        <path
-          d="M520 44 c-9 0-16 7-16 16 0 12 16 29 16 29s16-17 16-29c0-9-7-16-16-16Z"
-          fill="#D93636"
-        />
-        <circle cx={520} cy={60} r={5.5} fill="#fff" />
+      <svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" className={styles.canvas} aria-hidden>
+        <rect x={0} y={0} width={600} height={300} fill="var(--map-ground)" />
+        <path d="M-10 104 L110 82 L210 146 L320 126 L500 86 L610 108" stroke="var(--jal-line)" strokeWidth={2} fill="none" />
+        <path d="M-10 238 L140 216 L260 250 L390 222 L540 186 L610 198" stroke="var(--jal-line)" strokeWidth={2} fill="none" />
+        <path d="M80 220 L170 198 L220 162 L290 152 L380 140 L450 112 L520 62" stroke="var(--obsidian)" strokeWidth={3} strokeDasharray="12 7" fill="none" />
       </svg>
 
       <span className={styles.layerChip}>{layerLabel}</span>
@@ -86,7 +52,7 @@ export function SchematicMap({
         </button>
       ))}
 
-      <span className={styles.disclaimer}>Plano esquemático · no es cartografía</span>
+      <span className={styles.disclaimer}>Plano esquemático. No es cartografía.</span>
     </div>
   );
 }

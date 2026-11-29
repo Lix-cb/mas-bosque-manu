@@ -2,14 +2,14 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { statusTone } from '@/components/incident-parts';
+import { Icon } from '@/components/icon';
+import { IncidentCard } from '@/components/incident-parts';
 import { OperationScreen } from '@/components/shell';
-import { Button, Card, Notice, Tag, Txt } from '@/components/ui';
-import { formatDateTime, normalizeText } from '@/constants/format';
-import { STATUS_LABEL } from '@/constants/incident-status';
+import { Button, Notice, Txt } from '@/components/ui';
+import { normalizeText } from '@/constants/format';
 import { useAppState } from '@/hooks/use-app-state';
 import type { Incident } from '@/types/models';
-import { color, minTouchTarget, radius, space, typography } from '@/constants/theme';
+import { color, minTouchTarget, resolveFont, screenPadding, space, typography } from '@/constants/theme';
 
 /**
  * Cases tab (no Figma frame): every incident this account can see, including older
@@ -21,6 +21,7 @@ export default function CasesScreen() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [onlyMine, setOnlyMine] = useState(false);
+  const [focused, setFocused] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -52,51 +53,62 @@ export default function CasesScreen() {
   }, [cases, onlyMine, profile?.id, query]);
 
   return (
-    <OperationScreen title="Casos">
-      <Card>
-        <Txt variant="bodyStrong" tone="textPrimary">
-          Buscar casos
-        </Txt>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Folio, zona o descripción"
-          placeholderTextColor={color.textMuted}
-          accessibilityLabel="Buscar casos"
-          style={styles.input}
-        />
-        <View style={styles.toggles}>
-          <Pressable
-            onPress={() => setOnlyMine(false)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: !onlyMine }}
-            style={[styles.toggle, !onlyMine && styles.toggleSelected]}
-          >
-            <Txt variant="support" style={!onlyMine ? styles.toggleLabelSelected : undefined}>
-              Todos los visibles
-            </Txt>
-          </Pressable>
-          <Pressable
-            onPress={() => setOnlyMine(true)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: onlyMine }}
-            style={[styles.toggle, onlyMine && styles.toggleSelected]}
-          >
-            <Txt variant="support" style={onlyMine ? styles.toggleLabelSelected : undefined}>
-              Asignados a mí
-            </Txt>
-          </Pressable>
+    <OperationScreen title="Casos" subtitle="Todos los incidentes que esta cuenta puede ver" padded={false}>
+      <View style={styles.search}>
+        <View style={[styles.searchBox, focused && styles.searchBoxFocused]}>
+          <Icon name="search" size={20} tint={color.textSecondary} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Folio, zona o descripción"
+            placeholderTextColor={color.textMuted}
+            selectionColor={color.thermal}
+            cursorColor={color.slab}
+            accessibilityLabel="Buscar casos"
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            style={styles.input}
+          />
+          {query ? (
+            <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Limpiar búsqueda" style={styles.clear}>
+              <Icon name="close" size={18} tint={color.textSecondary} />
+            </Pressable>
+          ) : null}
         </View>
-      </Card>
+      </View>
+
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {[
+          { mine: false, label: 'Todos los visibles' },
+          { mine: true, label: 'Asignados a mí' },
+        ].map((tab) => {
+          const selected = onlyMine === tab.mine;
+          return (
+            <Pressable
+              key={tab.label}
+              onPress={() => setOnlyMine(tab.mine)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              accessibilityLabel={tab.label}
+              style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
+            >
+              <Txt variant="label" tone={selected ? 'textPrimary' : 'textMuted'} style={selected ? styles.tabOn : styles.tabOff}>
+                {tab.label}
+              </Txt>
+              {selected ? <View style={styles.tabBar} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
 
       {error ? (
-        <Notice tone="warning" style={styles.empty}>
+        <Notice tone="warning" style={styles.notice}>
           {`${error} Se muestran los últimos casos cargados.`}
         </Notice>
       ) : null}
 
       {results.length === 0 ? (
-        <Card style={styles.empty}>
+        <View style={styles.empty}>
           <Txt variant="subtitle" tone="textPrimary">
             Sin coincidencias
           </Txt>
@@ -104,33 +116,16 @@ export default function CasesScreen() {
             {query.trim() ? `No encontramos «${query.trim()}» en tus casos.` : 'No hay casos para mostrar.'}
           </Txt>
           {query ? <Button label="Limpiar búsqueda" kind="secondary" onPress={() => setQuery('')} style={styles.emptyAction} /> : null}
-        </Card>
+        </View>
       ) : (
-        <View style={styles.list}>
+        <View accessibilityRole="list">
           {results.map((incident) => (
-            <Pressable
+            <IncidentCard
               key={incident.folio}
+              incident={incident}
+              mine={incident.assignee?.id === profile?.id}
               onPress={() => router.push(`/incidente/${incident.folio}/seguimiento`)}
-              accessibilityRole="button"
-              accessibilityLabel={`${incident.folio}, ${incident.summary}`}
-              accessibilityHint="Abre el seguimiento del caso"
-              style={({ pressed }) => [pressed && styles.pressed]}
-            >
-              <Card>
-                <View style={styles.rowHead}>
-                  <Txt variant="subtitle" tone="textPrimary" style={styles.rowId}>
-                    {incident.folio}
-                  </Txt>
-                  <Tag label={STATUS_LABEL[incident.status]} tone={statusTone[incident.status]} />
-                </View>
-                <Txt variant="support" style={styles.rowSummary}>
-                  {incident.summary}
-                </Txt>
-                <Txt variant="caption" tone="textMuted" style={styles.rowMeta}>
-                  Recibido {formatDateTime(incident.receivedAt)} · {incident.assignee ? incident.assignee.displayName : 'Sin asignar'}
-                </Txt>
-              </Card>
-            </Pressable>
+            />
           ))}
         </View>
       )}
@@ -139,34 +134,35 @@ export default function CasesScreen() {
 }
 
 const styles = StyleSheet.create({
-  input: {
-    marginTop: 10,
+  search: { paddingHorizontal: screenPadding },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
     minHeight: minTouchTarget,
-    borderRadius: radius.sm,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.border,
-    paddingHorizontal: 12,
-    color: color.textBody,
-    ...typography.body,
+    backgroundColor: color.surface,
+    paddingLeft: 12,
+    paddingRight: 2,
   },
-  toggles: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  toggle: {
-    minHeight: minTouchTarget - 10,
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: color.border,
-    paddingHorizontal: 14,
+  searchBoxFocused: { borderColor: color.slab },
+  input: { flex: 1, color: color.textBody, paddingVertical: 10, ...resolveFont(typography.body) },
+  clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  tabs: {
+    flexDirection: 'row',
+    marginTop: 12,
+    marginHorizontal: screenPadding,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
   },
-  toggleSelected: { borderColor: color.primary, backgroundColor: color.surfaceSoft },
-  toggleLabelSelected: { color: color.primaryDeep, fontWeight: '600' },
-  list: { marginTop: space.md, gap: 12 },
-  rowHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rowId: { flex: 1 },
-  rowSummary: { marginTop: 8 },
-  rowMeta: { marginTop: 8 },
-  empty: { marginTop: space.md },
+  tab: { flex: 1, height: minTouchTarget, alignItems: 'center', justifyContent: 'center' },
+  tabPressed: { backgroundColor: color.surfaceSoft },
+  tabOn: { fontWeight: '700' },
+  tabOff: { fontWeight: '500' },
+  tabBar: { position: 'absolute', left: '16%', right: '16%', bottom: -1, height: 3, backgroundColor: color.slab },
+  notice: { marginTop: space.md, marginHorizontal: screenPadding },
+  empty: { paddingVertical: space.md, paddingHorizontal: screenPadding },
   emptyBody: { marginTop: 8 },
   emptyAction: { marginTop: space.md },
-  pressed: { opacity: 0.8 },
 });

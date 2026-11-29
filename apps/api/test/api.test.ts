@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
+import { migrationVersions } from '../src/db/migrate.ts';
 import { selectOne, type RowDataPacket } from '../src/db/pool.ts';
 import { runSeed } from '../src/db/run-seed.ts';
 import { PASSWORDS, api, loginAs, rebuildTestDatabase, sosBody, startServer, testDb, type TestServer } from './helpers.ts';
@@ -36,7 +37,7 @@ describe('health and setup', () => {
     assert.equal(response.body.api, 'ok');
     assert.equal(response.body.database, 'ok');
     assert.equal(response.body.ready, true);
-    assert.equal(response.body.schemaVersion, '002_geo_coordinates');
+    assert.equal(response.body.schemaVersion, (await migrationVersions()).at(-1));
   });
 
   test('running the seed again inserts nothing and keeps edits', async () => {
@@ -457,5 +458,104 @@ describe('maps', () => {
     });
     assert.equal(cleared.status, 200);
     assert.equal(cleared.body.point.latitude, null);
+  });
+});
+
+describe('map management and visitor updates', () => {
+  const place = (overrides: Record<string, unknown>) => ({
+    category: 'lugar',
+    summary: 'Prueba automatizada',
+    latitude: 20.655,
+    longitude: -103.565,
+    status: 'borrador',
+    ...overrides,
+  });
+
+  test('aid points, risk zones and geographic references can be added and published', async () => {
+    const zone = await api(base, '/admin/points', {
+      token: adminToken,
+      body: place({ name: 'Zona de riesgo de prueba', kind: 'riesgo', status: 'publicado' }),
+    });
+    assert.equal(zone.status, 201);
+    assert.equal(zone.body.point.kind, 'riesgo');
+    assert.ok(zone.body.release.version);
+    const pack = (await api(base, '/public/content-pack')).body;
+    const inPack = pack.points.find((point: { id: string }) => point.id === zone.body.point.id);
+    assert.equal(inPack.kind, 'riesgo');
+    assert.deepEqual([inPack.latitude, inPack.longitude], [20.655, -103.565]);
+
+    for (const kind of ['auxilio', 'referencia', 'acceso', 'mirador']) {
+      const created = await api(base, '/admin/points', { token: adminToken, body: place({ name: `Lugar ${kind} de prueba`, kind }) });
+      assert.equal(created.status, 201, created.text);
+    }
+    // A sign is a point of the "Señales" layer, never a place.
+    const wrongLayer = await api(base, '/admin/points', { token: adminToken, body: place({ name: 'Señal mal ubicada', kind: 'senal' }) });
+    assert.equal(wrongLayer.status, 400);
+  });
+
+  test('points can be deleted; points and trails mentioned by incidents can only be retired', async () => {
+    const kit = await api(base, '/admin/points', {
+      token: adminToken,
+      body: place({ name: 'Kit de prueba para borrar', kind: 'kit', kit: { contents: 'Vendas y gasas' } }),
+    });
+    assert.equal(kit.status, 201);
+    const id = kit.body.point.id as string;
+    assert.equal(await count('SELECT COUNT(*) AS total FROM kits WHERE point_id = ?', [id]), 1);
+
+    const removed = await api(base, `/admin/points/${id}`, { method: 'DELETE', token: adminToken });
+    assert.equal(removed.status, 200);
+    assert.equal(removed.body.deleted, id);
+    assert.equal(await count('SELECT COUNT(*) AS total FROM points_of_interest WHERE id = ?', [id]), 0);
+    assert.equal(await count('SELECT COUNT(*) AS total FROM kits WHERE point_id = ?', [id]), 0);
+    assert.equal((await api(base, `/admin/points/${id}`, { method: 'DELETE', token: adminToken })).status, 404);
+
+    const pointInUse = await api(base, '/admin/points/senal-m03', { method: 'DELETE', token: adminToken });
+    assert.equal(pointInUse.status, 409);
+    assert.equal(pointInUse.body.error.code, 'POINT_IN_USE');
+    const trailInUse = await api(base, '/admin/trails/ruta-la-mesa', { method: 'DELETE', token: adminToken });
+    assert.equal(trailInUse.status, 409);
+    assert.equal(trailInUse.body.error.code, 'TRAIL_IN_USE');
+
+    const trail = await api(base, '/admin/trails', { token: adminToken, body: { name: 'Ruta de prueba para borrar' } });
+    assert.equal(trail.status, 201);
+    assert.equal((await api(base, `/admin/trails/${trail.body.trail.id}`, { method: 'DELETE', token: adminToken })).status, 200);
+    // Only an administrator can delete.
+    assert.equal((await api(base, '/admin/points/senal-m07', { method: 'DELETE', token: alfaToken })).status, 403);
+  });
+
+  test('publishing changes the version and its date; drafts and repeated checks do not', async () => {
+    const before = (await api(base, '/public/content-pack/version')).body;
+    assert.ok(before.publishedAt, 'the version has a publication date');
+    const again = (await api(base, '/public/content-pack/version')).body;
+    assert.deepEqual([again.version, again.publishedAt], [before.version, before.publishedAt]);
+
+    const draft = await api(base, '/admin/points', { token: adminToken, body: place({ name: 'Punto de auxilio de prueba', kind: 'auxilio' }) });
+    const trailDraft = await api(base, '/admin/trails', { token: adminToken, body: { name: 'Ruta borrador de prueba' } });
+    const afterDraft = (await api(base, '/public/content-pack/version')).body;
+    assert.deepEqual([afterDraft.version, afterDraft.publishedAt], [before.version, before.publishedAt]);
+
+    const published = await api(base, '/admin/catalog/publish', {
+      token: adminToken,
+      body: { points: [draft.body.point.id], trails: [trailDraft.body.trail.id] },
+    });
+    assert.equal(published.status, 200, published.text);
+    assert.equal(published.body.published.length, 2);
+    const after = (await api(base, '/public/content-pack/version')).body;
+    assert.notEqual(after.version, before.version);
+    assert.ok(new Date(after.publishedAt).getTime() >= new Date(before.publishedAt).getTime());
+    assert.deepEqual(published.body.release, { version: after.version, publishedAt: after.publishedAt });
+
+    const pack = (await api(base, '/public/content-pack')).body;
+    assert.equal(pack.publishedAt, after.publishedAt);
+    assert.ok(pack.points.some((point: { id: string }) => point.id === draft.body.point.id));
+    assert.ok(pack.trails.some((trail: { id: string }) => trail.id === trailDraft.body.trail.id));
+    const catalog = (await api(base, '/admin/catalog', { token: adminToken })).body;
+    assert.equal(catalog.release.version, after.version);
+
+    // Already published: nothing to do, the version stays.
+    const repeated = await api(base, '/admin/catalog/publish', { token: adminToken, body: { points: [draft.body.point.id] } });
+    assert.equal(repeated.body.published.length, 0);
+    assert.equal(repeated.body.release.version, after.version);
+    assert.equal((await api(base, '/admin/catalog/publish', { token: adminToken, body: {} })).status, 400);
   });
 });

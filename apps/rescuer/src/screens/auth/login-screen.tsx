@@ -1,16 +1,16 @@
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { OperationHeader, ShieldGlyph } from '@/components/shell';
+import { LogoMark } from '@/components/brand';
+import { OperationHeader } from '@/components/shell';
 import { ServerSettings } from '@/components/server-settings';
-import { Button, Card, Notice, Txt } from '@/components/ui';
+import { Button, Notice, Txt } from '@/components/ui';
 import { useAppState } from '@/hooks/use-app-state';
 import { ApiError } from '@/services/api';
 import { loadLastEmail } from '@/services/storage';
-import { color, iconSize, minTouchTarget, radius, screenPadding, space, typography } from '@/constants/theme';
+import { color, fonts, minTouchTarget, resolveFont, screenPadding, space, typography } from '@/constants/theme';
 
 /**
  * R01 · Sign in. Credentials are checked by the API; only rescuer accounts can use
@@ -18,6 +18,7 @@ import { color, iconSize, minTouchTarget, radius, screenPadding, space, typograp
  */
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { signIn, sessionMessage, health } = useAppState();
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
@@ -53,26 +54,25 @@ export default function LoginScreen() {
   };
 
   const unreachable = health !== null && health.state !== 'disponible';
+  const logo = Math.min(180, Math.round(width * 0.46));
 
   return (
     <View style={styles.screen}>
-      <OperationHeader title="Acceso del equipo" showActions={false} />
+      <OperationHeader title="Acceso del equipo" />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: space.xl + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Card tone="soft" style={styles.intro}>
-          <View style={styles.introHead}>
-            <ShieldGlyph size={24} tint={color.primary} />
-            <Txt variant="section" tone="textPrimary">
-              Acceso seguro al sistema
+        <View style={styles.brand}>
+          <LogoMark size={logo} />
+          <View style={styles.brandText}>
+            <Txt variant="section" tone="textPrimary" style={styles.brandName}>
+              Más Bosque Manu
             </Txt>
+            <Txt variant="support">Central de rescate de Bosque La Primavera. Ingresa para atender las emergencias registradas.</Txt>
           </View>
-          <Txt variant="support" style={styles.introBody}>
-            Ingresa para consultar y atender emergencias registradas.
-          </Txt>
-        </Card>
+        </View>
 
         {sessionMessage ? (
           <Notice tone="warning" style={styles.block}>
@@ -80,13 +80,12 @@ export default function LoginScreen() {
           </Notice>
         ) : null}
 
-        <Card style={styles.form}>
-          <Txt variant="title" tone="textPrimary">
+        <View style={styles.form}>
+          <Txt variant="section" tone="textPrimary">
             Iniciar sesión
           </Txt>
 
           <Field
-            icon="user"
             label="Usuario"
             hint="Correo del personal autorizado"
             value={user}
@@ -94,14 +93,7 @@ export default function LoginScreen() {
             autoCapitalize="none"
             keyboardType="email-address"
           />
-          <Field
-            icon="lock"
-            label="Contraseña"
-            hint="La que te asignó la coordinación"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-          />
+          <Field label="Contraseña" hint="La que te asignó la coordinación" value={password} onChangeText={setPassword} secureTextEntry />
 
           {error ? (
             <Notice tone="danger" style={styles.block}>
@@ -116,38 +108,21 @@ export default function LoginScreen() {
             accessibilityHint="Valida tus credenciales con el servidor del parque"
             style={styles.submit}
           />
-        </Card>
-
-        <Card tone="soft" style={styles.restricted}>
-          <View style={styles.restrictedHead}>
-            <ShieldGlyph size={20} tint={color.primary} />
-            <Txt variant="bodyStrong" tone="textPrimary">
-              Acceso restringido
-            </Txt>
-          </View>
-          <Txt variant="caption" style={styles.restrictedBody}>
-            Solo personal de emergencias. Las cuentas desactivadas pierden el acceso de inmediato.
-          </Txt>
-        </Card>
+        </View>
 
         <Button
-          label={showServer ? 'Ocultar servidor' : unreachable ? 'Servidor sin conexión · Configurar' : 'Servidor del parque'}
+          label={showServer ? 'Ocultar servidor' : unreachable ? 'Servidor sin conexión: configurar' : 'Servidor del parque'}
           kind="ghost"
           onPress={() => setShowServer((value) => !value)}
           style={styles.block}
         />
         {showServer ? <ServerSettings /> : null}
-
-        <Txt variant="overline" tone="textMuted" style={styles.footer}>
-          MÁS BOSQUE MANU · PRUEBA LOCAL
-        </Txt>
       </ScrollView>
     </View>
   );
 }
 
 function Field({
-  icon,
   label,
   hint,
   value,
@@ -156,7 +131,6 @@ function Field({
   autoCapitalize,
   keyboardType,
 }: {
-  icon: React.ComponentProps<typeof Feather>['name'];
   label: string;
   hint: string;
   value: string;
@@ -165,66 +139,54 @@ function Field({
   autoCapitalize?: 'none' | 'sentences';
   keyboardType?: 'default' | 'email-address';
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      <View style={styles.fieldIcon}>
-        <Feather name={icon} size={iconSize.sm} color={color.primary} />
-      </View>
-      <View style={styles.fieldBody}>
-        <Txt variant="bodyStrong" tone="textPrimary">
-          {label}
-        </Txt>
-        <Txt variant="caption" style={styles.fieldHint}>
-          {hint}
-        </Txt>
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          secureTextEntry={secureTextEntry}
-          autoCapitalize={autoCapitalize}
-          autoCorrect={false}
-          keyboardType={keyboardType}
-          accessibilityLabel={label}
-          placeholderTextColor={color.textMuted}
-          style={styles.input}
-        />
-      </View>
+      <Txt variant="label" tone="textPrimary">
+        {label}
+      </Txt>
+      <Txt variant="caption" style={styles.fieldHint}>
+        {hint}
+      </Txt>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        secureTextEntry={secureTextEntry}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={false}
+        keyboardType={keyboardType}
+        accessibilityLabel={label}
+        placeholderTextColor={color.textMuted}
+        selectionColor={color.thermal}
+        cursorColor={color.slab}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[styles.input, focused && styles.inputFocused]}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.background },
-  content: { paddingHorizontal: screenPadding, paddingTop: space.lg },
-  intro: {},
-  introHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  introBody: { marginTop: 10 },
+  content: { paddingHorizontal: screenPadding, paddingTop: space.sm },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
+  brandText: { flex: 1, minWidth: 150, gap: 4 },
+  brandName: { fontFamily: fonts.sharpBold },
   block: { marginTop: space.md },
-  form: { marginTop: space.lg },
-  field: { flexDirection: 'row', gap: 12, marginTop: space.md },
-  fieldIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sm,
-    backgroundColor: color.surfaceSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fieldBody: { flex: 1 },
+  form: { marginTop: space.lg, paddingTop: space.md, borderTopWidth: 1, borderTopColor: color.border },
+  field: { marginTop: space.md },
   fieldHint: { marginTop: 2 },
   input: {
     marginTop: 8,
     minHeight: minTouchTarget,
-    borderRadius: radius.sm,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.border,
+    backgroundColor: color.surface,
     paddingHorizontal: 12,
     color: color.textBody,
-    ...typography.body,
+    ...resolveFont(typography.body),
   },
+  inputFocused: { borderColor: color.slab },
   submit: { marginTop: space.lg },
-  restricted: { marginTop: space.lg },
-  restrictedHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  restrictedBody: { marginTop: 6 },
-  footer: { marginTop: space.xl },
 });

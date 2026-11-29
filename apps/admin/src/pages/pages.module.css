@@ -5,18 +5,18 @@
   gap: var(--space-lg);
 }
 
+/* Key figures as one ruled strip, not a row of cards. */
 .kpiGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: var(--space-md);
+  background: var(--jal-light);
+  border: 1px solid var(--jal-line);
 }
 
 .kpiCard {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-lg);
-  box-shadow: var(--shadow-card);
+  padding: 14px 16px;
+  border-left: 1px solid var(--jal-line);
+  margin-left: -1px;
 }
 
 .kpiHead {
@@ -24,14 +24,17 @@
   align-items: center;
   gap: var(--space-sm);
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--step-caption);
+  font-weight: 600;
 }
 
 .kpiValue {
-  margin-top: 10px;
-  font-size: 34px;
+  margin-top: 8px;
+  font-size: var(--step-headline);
   font-weight: 700;
-  line-height: 1;
+  font-variation-settings: var(--sharp);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 
 .kpiRule {
@@ -43,7 +46,7 @@
 }
 
 .sectionTitle {
-  font-size: 19px;
+  font-size: var(--step-title);
   margin-bottom: var(--space-md);
 }
 
@@ -90,7 +93,7 @@
 
 .activityMeta {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: var(--step-caption);
   color: var(--text-secondary);
 }
 
@@ -124,23 +127,87 @@
   background: none;
   flex: 1;
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--step-label);
 }
 
 .highlight {
-  background: var(--admin-soft);
-  border-radius: var(--radius-md);
+  background: var(--jal-deep);
   padding: var(--space-lg);
 }
 
+/* The incident nobody has taken: the same lava field as the dashboard. */
+.alertField {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 6px;
+  padding: 18px 20px;
+  color: var(--on-lava);
+}
+
+.alertField::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--lava);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+}
+
+.alertTitle {
+  color: var(--on-lava);
+  font-size: var(--step-title);
+  font-variant-numeric: tabular-nums;
+}
+
+.alertBody {
+  font-size: var(--step-label);
+  font-weight: 600;
+}
+
+.alertActions {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.alertButton {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--on-lava);
+  background: transparent;
+  color: var(--on-lava);
+  font-size: var(--step-label);
+  font-weight: 700;
+}
+
+.alertButton:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.alertButtonMain {
+  background: var(--jal-light);
+  border-color: var(--jal-light);
+  color: var(--lava-text);
+}
+
+.alertButtonMain:hover {
+  background: #ffffff;
+}
+
+.alertButton:focus-visible {
+  outline-color: var(--jal-light);
+}
+
 .highlightTitle {
-  font-size: 19px;
+  font-size: var(--step-title);
 }
 
 .highlightBody {
   margin-top: 8px;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--step-label);
 }
 
 .highlightActions {
@@ -182,7 +249,7 @@
   gap: var(--space-md);
   padding: 12px 0;
   border-top: 1px solid var(--divider);
-  font-size: 14px;
+  font-size: var(--step-label);
 }
 
 .detailRow:first-of-type {
@@ -215,12 +282,12 @@
 
 .muted {
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--step-label);
 }
 
 .mutedSmall {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--step-caption);
   margin-top: var(--space-md);
 }
 
@@ -233,13 +300,13 @@
 .errorTitle {
   margin-top: var(--space-md);
   color: var(--danger);
-  font-size: 26px;
+  font-size: var(--step-headline);
 }
 
 .errorBody {
   margin-top: 10px;
   color: var(--text-primary);
-  font-size: 15px;
+  font-size: var(--step-body);
 }
 
 .errorAction {
@@ -248,7 +315,7 @@
 
 .errorHelp {
   margin-top: var(--space-md);
-  font-size: 13px;
+  font-size: var(--step-caption);
   color: var(--text-secondary);
 }
 
@@ -274,7 +341,7 @@
 /* Forms */
 .fieldError {
   color: var(--danger);
-  font-size: 13px;
+  font-size: var(--step-caption);
   margin-top: 6px;
 }
 
@@ -285,7 +352,7 @@
 }
 
 .rangeValue {
-  font-size: 13px;
+  font-size: var(--step-caption);
   color: var(--text-secondary);
   margin-top: 4px;
 }
@@ -309,7 +376,7 @@
 .timelineTime {
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--step-caption);
 }
 
 .timelineTitle {
@@ -319,8 +386,37 @@
 
 .timelineDetail {
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--step-label);
   margin-top: 2px;
+}
+
+/* Record picked on the map, with its actions, right under the map. */
+.selectionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--divider);
+}
+
+.selectionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 220px;
+  color: var(--text-primary);
+}
+
+.plainList {
+  margin: var(--space-sm) 0 0;
+  padding-left: 20px;
+  color: var(--text-secondary);
+  font-size: var(--step-label);
+  display: grid;
+  gap: 4px;
 }
 
 @media (max-width: 720px) {

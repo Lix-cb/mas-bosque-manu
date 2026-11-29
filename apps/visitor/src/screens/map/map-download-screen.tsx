@@ -1,24 +1,23 @@
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/buttons';
 import { Badge, Notice, ProgressBar } from '@/components/feedback';
+import { Icon } from '@/components/icon';
 import { Screen, TopBar } from '@/components/layout';
 import { BUNDLED_BASEMAP } from '@/components/map/leaflet-map';
-import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
+import { asSentences } from '@/constants/text';
 import { formatDate, formatTime, timeAgo } from '@/data/report-presentation';
 import { useAppState } from '@/hooks/use-app-state';
 import type { StoredPack } from '@/services/content-pack';
-import { color, space } from '@/constants/theme';
+import { color, space, tabular } from '@/constants/theme';
 
 const STEP_LABEL = {
-  1: 'Paso 1 de 3 · Pidiendo el contenido al servidor',
-  2: 'Paso 2 de 3 · Guardando en el teléfono',
-  3: 'Paso 3 de 3 · Verificando la copia',
+  1: 'Paso 1 de 3: pidiendo el contenido al servidor',
+  2: 'Paso 2 de 3: guardando en el teléfono',
+  3: 'Paso 3 de 3: verificando la copia',
 } as const;
 
 const STEP_PERCENT = { 1: 20, 2: 70, 3: 95 } as const;
@@ -48,38 +47,30 @@ function MissingBody({ offline, onDownload }: { offline: boolean; onDownload: ()
     <Screen>
       <TopBar title="Mapa sin conexión" backTo="/(tabs)/inicio" />
 
-      {offline ? (
-        <View style={styles.glyph}>
-          <StruckWifi />
-        </View>
-      ) : (
-        <View style={styles.glyphCentered}>
-          <RidgeGlyph />
-        </View>
-      )}
+      <View style={styles.glyph}>
+        <Icon name={offline ? 'wifiOff' : 'map'} size={40} tint={offline ? color.sulfurText : color.textPrimary} weight={2.2} />
+      </View>
 
-      <Txt variant="display" center={!offline} style={styles.title}>
+      <Txt variant="display" accessibilityRole="header" style={styles.title}>
         Mapa no disponible
       </Txt>
 
-      <Txt variant="body" center={!offline} style={styles.body}>
+      <Txt variant="body" style={styles.body}>
         {offline
           ? 'No has descargado los recursos del bosque y el servidor del parque no está al alcance. Conéctate a su red antes de entrar para descargarlos.'
           : 'Aún no has descargado los recursos del bosque. Necesitas conexión con el servidor del parque para guardarlos antes de consultarlos sin conexión.'}
       </Txt>
 
-      {offline ? (
-        <Badge label="Sin conexión con el servidor" tone="warning" style={styles.badgeLeft} />
-      ) : (
-        <View style={styles.badgeCentered}>
-          <Badge label="Servidor del parque disponible" tone="info" />
-        </View>
-      )}
+      <Badge
+        label={offline ? 'Sin conexión con el servidor' : 'Servidor del parque disponible'}
+        tone={offline ? 'warning' : 'success'}
+        style={styles.badge}
+      />
 
       {offline ? null : (
         <Notice tone="warning" style={styles.notice}>
-          Se guardará un plano esquemático con referencias pendientes de validación. No es
-          cartografía para orientarse.
+          Se guardará un plano con referencias pendientes de validación. No es cartografía para
+          orientarse.
         </Notice>
       )}
 
@@ -101,17 +92,21 @@ function DownloadingBody({ step, onCancel }: { step: 1 | 2 | 3; onCancel: () => 
     <Screen>
       <TopBar title="Descargar mapa" backTo="/(tabs)/inicio" />
 
-      <Feather name="download" size={44} color={color.primary} style={styles.glyph} />
+      <View style={styles.glyph}>
+        <Icon name="download" size={40} weight={2.2} />
+      </View>
 
-      <Txt variant="display" style={styles.title}>
+      <Txt variant="display" accessibilityRole="header" style={styles.title}>
         Guardando recursos del bosque
       </Txt>
 
-      <ProgressBar percent={STEP_PERCENT[step]} label={STEP_LABEL[step]} />
+      <View style={styles.progress}>
+        <ProgressBar percent={STEP_PERCENT[step]} label={STEP_LABEL[step]} />
+      </View>
 
       <Txt variant="body" style={styles.body}>
-        El mapa aún no está disponible sin conexión. Espera a que termine la descarga y se
-        verifique el guardado.
+        El mapa aún no está disponible sin conexión. Espera a que termine la descarga y se verifique
+        el guardado.
       </Txt>
 
       <Button label="Cancelar descarga" kind="secondary" onPress={onCancel} style={styles.action} />
@@ -125,9 +120,11 @@ function FailedBody({ message, hasPrevious, onRetry }: { message: string; hasPre
     <Screen>
       <TopBar title="Descargar mapa" backTo="/(tabs)/inicio" />
 
-      <Feather name="alert-circle" size={48} color={color.danger} style={styles.glyph} />
+      <View style={styles.glyph}>
+        <Icon name="error" size={40} tint={color.lava} weight={2.2} />
+      </View>
 
-      <Txt variant="display" style={styles.title}>
+      <Txt variant="display" accessibilityRole="header" style={styles.title}>
         No pudimos descargar el mapa
       </Txt>
 
@@ -154,6 +151,7 @@ function SavedBody({ stored }: { stored: StoredPack }) {
   const online = health?.state === 'disponible';
   const { pack } = stored;
   const kits = pack.points.filter((point) => point.kind === 'kit').length;
+  const risks = pack.points.filter((point) => point.kind === 'riesgo').length;
 
   const update = async () => {
     setChecking(true);
@@ -168,36 +166,47 @@ function SavedBody({ stored }: { stored: StoredPack }) {
     <Screen>
       <TopBar title="Mapa sin conexión" backTo="/(tabs)/inicio" />
 
-      <Feather name="check-circle" size={52} color={color.primary} style={styles.glyph} />
+      <View style={styles.glyph}>
+        <Icon name="confirmed" size={40} tint={color.thermal} weight={2.2} />
+      </View>
 
-      <Txt variant="display" style={styles.title}>
+      <Txt variant="display" accessibilityRole="header" style={styles.title}>
         Mapa guardado
       </Txt>
 
-      <Badge label="Copia guardada en este teléfono" tone="success" style={styles.badgeLeft} />
+      <Badge label="Copia guardada en este teléfono" tone="success" style={styles.badge} />
 
-      <Card style={styles.card}>
-        <Txt variant="subtitle">La Primavera · versión {pack.version.slice(0, 7)}</Txt>
-        <Txt variant="support" style={styles.cardLine}>
+      <View style={styles.record}>
+        <Txt variant="subtitle" style={tabular}>
+          La Primavera, versión {pack.version.slice(0, 7)}
+        </Txt>
+        {pack.publishedAt ? (
+          <Txt variant="support" style={[styles.recordLine, tabular]}>
+            Publicado por el parque el {formatDate(pack.publishedAt)} a las {formatTime(pack.publishedAt)}
+          </Txt>
+        ) : null}
+        <Txt variant="support" style={[pack.publishedAt ? undefined : styles.recordLine, tabular]}>
           Guardado el {formatDate(stored.downloadedAt)} a las {formatTime(stored.downloadedAt)} ({timeAgo(stored.downloadedAt)})
         </Txt>
         <Txt variant="support">
-          {pack.trails.length} rutas, {pack.points.length - kits} lugares y señales, {kits} kits y {pack.tips.length} consejos.
+          {pack.trails.length} rutas, {pack.points.length - kits - risks} lugares y señales, {kits} kits
+          {risks > 0 ? `, ${risks} ${risks === 1 ? 'zona de riesgo' : 'zonas de riesgo'}` : ''} y {pack.tips.length} consejos.
         </Txt>
         <Txt variant="support">
           {pack.geo
-            ? `Incluye los caminos del bosque de OpenStreetMap (sin validar). ${
+            ? `Incluye los caminos del bosque de OpenStreetMap, sin validar. ${
                 BUNDLED_BASEMAP ? 'El mapa base viene incluido en la app y no necesita internet.' : 'El mapa base requiere internet.'
               }`
-            : pack.plan.label}
+            : asSentences(pack.plan.label)}
         </Txt>
-      </Card>
+      </View>
 
       <Notice tone="warning" style={styles.notice}>
-        Referencias pendientes de validación. Tener mapa o GPS no garantiza que un SOS llegue.
+        Las referencias están pendientes de validación. Tener el mapa o el GPS no hace que un SOS
+        llegue: eso depende de alcanzar el servidor del parque.
       </Notice>
 
-      <Button label="Abrir mapa" onPress={() => router.replace('/(tabs)/mapa')} />
+      <Button label="Abrir mapa" onPress={() => router.replace('/(tabs)/mapa')} style={styles.action} />
       <Button
         label={checking ? 'Buscando cambios…' : 'Actualizar ahora'}
         kind="secondary"
@@ -206,46 +215,20 @@ function SavedBody({ stored }: { stored: StoredPack }) {
         disabledHint={!online ? 'Para actualizar, conéctate a la red del parque.' : undefined}
         style={styles.actionGap}
       />
-      <Button label="Volver al inicio" kind="secondary" onPress={() => router.replace('/(tabs)/inicio')} style={styles.actionGap} />
+      <Button label="Volver al inicio" kind="ghost" onPress={() => router.replace('/(tabs)/inicio')} style={styles.actionGap} />
     </Screen>
   );
 }
 
-function StruckWifi() {
-  return (
-    <Svg width={54} height={44} viewBox="0 0 36 30">
-      <Path d="M3 10a22 22 0 0 1 30 0" stroke={color.warning} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-      <Path d="M8.5 16a14 14 0 0 1 19 0" stroke={color.warning} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-      <Path d="M14 21.5a6.5 6.5 0 0 1 8 0" stroke={color.warning} strokeWidth={2.4} fill="none" strokeLinecap="round" />
-      <Path d="M2 2 L34 28" stroke={color.warning} strokeWidth={2.6} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function RidgeGlyph() {
-  return (
-    <Svg width={56} height={18} viewBox="0 0 48 14">
-      <Path
-        d="M2 11 C 12 1, 20 1, 27 7 C 32 10, 40 10, 46 6"
-        stroke={color.textSecondary}
-        strokeWidth={2.4}
-        fill="none"
-        strokeLinecap="round"
-      />
-    </Svg>
-  );
-}
-
 const styles = StyleSheet.create({
-  glyph: { marginTop: space.sm, marginBottom: space.sm },
-  glyphCentered: { alignItems: 'center', marginTop: space.xxl, marginBottom: space.sm },
+  glyph: { marginTop: space.sm },
   title: { marginTop: space.md },
   body: { marginTop: 12, color: color.textSecondary },
-  badgeLeft: { marginTop: space.md },
-  badgeCentered: { alignItems: 'center', marginTop: space.md },
+  badge: { marginTop: space.md },
   notice: { marginTop: space.md },
-  card: { marginTop: space.md },
-  cardLine: { marginTop: 8 },
-  action: { marginTop: space.md },
+  progress: { marginTop: space.lg },
+  record: { marginTop: space.md, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.border, gap: 2 },
+  recordLine: { marginTop: 6 },
+  action: { marginTop: space.lg },
   actionGap: { marginTop: 12 },
 });

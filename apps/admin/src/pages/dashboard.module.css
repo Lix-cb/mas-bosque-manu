@@ -1,0 +1,802 @@
+/* A02 · Panel general: the alert field first, then the figures and the panels. */
+
+.page {
+  display: grid;
+  gap: 20px;
+}
+
+.muted {
+  color: var(--text-secondary);
+  font-size: var(--step-label);
+}
+
+/* Heading */
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 24px;
+  flex-wrap: wrap;
+}
+
+.headText {
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--step-headline);
+  line-height: 1.18;
+}
+
+.date {
+  margin-top: 2px;
+  font-size: var(--step-caption);
+  font-weight: 500;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.server {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--step-caption);
+  font-weight: 500;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stale data: the whole page is a snapshot until the server answers again. */
+
+.stale {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: var(--sulfur);
+  color: var(--obsidian);
+}
+
+.staleText {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  font-size: var(--step-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.staleText strong {
+  font-size: var(--step-body);
+  font-weight: 800;
+}
+
+/* The incident nobody has taken: lava, with the cut corner of the world. */
+
+.alert {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  color: var(--on-lava);
+}
+
+.alert::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--lava);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+}
+
+.alertSign {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--on-lava);
+}
+
+.alertText {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--step-label);
+  font-weight: 600;
+}
+
+.alertTitle {
+  font-size: var(--step-title);
+  font-weight: 700;
+  font-variation-settings: var(--sharp);
+  font-variant-numeric: tabular-nums;
+}
+
+.alertAction {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  border: none;
+  background: var(--jal-light);
+  color: var(--lava-text);
+  font-size: var(--step-label);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.alertAction:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.alertAction:focus-visible {
+  outline-color: var(--jal-light);
+}
+
+.alertAction:disabled {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--on-lava);
+  cursor: not-allowed;
+}
+
+/* Figures: one ruled strip, not a row of cards. */
+
+.figures {
+  background: var(--jal-light);
+  border: 1px solid var(--jal-line);
+}
+
+.figuresStale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--jal-line);
+  background: var(--sulfur-tint);
+  font-size: var(--step-caption);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.figureRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.figure {
+  display: grid;
+  gap: 3px;
+  padding: 14px 16px;
+  border-left: 1px solid var(--jal-line);
+  align-content: start;
+}
+
+.figure:first-child {
+  border-left: none;
+}
+
+.figureTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.figurePlate {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--obsidian);
+}
+
+.figurePlateUrgent {
+  background: var(--lava);
+}
+
+.figureValue {
+  font-size: var(--step-headline);
+  line-height: 1.1;
+  font-weight: 700;
+  font-variation-settings: var(--sharp);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.figureValueUrgent {
+  color: var(--lava-text);
+}
+
+.figureLabel {
+  font-size: var(--step-caption);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.figureDetail {
+  font-size: var(--step-caption);
+  font-weight: 500;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Panels */
+
+.grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'register register'
+    'map map'
+    'teams release'
+    'chart chart';
+  align-items: start;
+}
+
+.panel {
+  background: var(--jal-light);
+  border: 1px solid var(--jal-line);
+  min-width: 0;
+}
+
+.panelHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 12px;
+}
+
+.panelTitle {
+  font-size: var(--step-title);
+  font-weight: 600;
+  font-variation-settings: 'SHRP' 0;
+  letter-spacing: 0;
+}
+
+.aside {
+  font-size: var(--step-caption);
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.register {
+  grid-area: register;
+}
+
+.map {
+  grid-area: map;
+  display: flex;
+  flex-direction: column;
+}
+
+.teams {
+  grid-area: teams;
+}
+
+.release {
+  grid-area: release;
+}
+
+.chart {
+  grid-area: chart;
+  padding: 14px 16px 16px;
+}
+
+.empty {
+  padding: 4px 16px 16px;
+  color: var(--ink-2);
+  font-size: var(--step-label);
+}
+
+/* Register */
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--jal-line);
+  font-size: var(--step-caption);
+  font-weight: 700;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--jal-deep);
+  font-size: var(--step-label);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.table tbody tr {
+  cursor: pointer;
+}
+
+.table tbody tr:hover {
+  background: var(--surface-muted);
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 16px;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 16px;
+}
+
+.rowSelected,
+.table tbody tr.rowSelected:hover {
+  background: var(--jal-deep);
+}
+
+.colMark {
+  width: 34px;
+}
+
+.colTime {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.priorityMark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+
+.folio {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: var(--jal-line);
+  text-underline-offset: 3px;
+}
+
+.folio:hover {
+  text-decoration-color: var(--ink);
+}
+
+.cellStrong {
+  display: block;
+  font-weight: 700;
+}
+
+.cellSecond {
+  display: block;
+  font-size: var(--step-caption);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.cellUnassigned {
+  display: block;
+  font-size: var(--step-caption);
+  font-weight: 800;
+  color: var(--lava-text);
+  white-space: nowrap;
+}
+
+.inlinePlace {
+  display: none;
+}
+
+.list {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.listRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-top: 1px solid var(--jal-deep);
+  background: none;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+}
+
+.listRow:hover {
+  background: var(--surface-muted);
+}
+
+.listText {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  font-size: var(--step-label);
+}
+
+.listTitle {
+  font-weight: 500;
+}
+
+.listTime {
+  font-size: var(--step-label);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Response cycle */
+
+.cycle {
+  border-top: 1px solid var(--jal-line);
+  container-type: inline-size;
+}
+
+.cycleHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 14px 16px 2px;
+}
+
+.cycleTitle {
+  font-size: var(--step-body);
+  font-weight: 800;
+  font-variation-settings: 'SHRP' 0;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 10px 16px 18px;
+}
+
+.step {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+}
+
+.stepTrack {
+  display: flex;
+  align-items: center;
+}
+
+.stepMark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--jal-line);
+  background: var(--jal-light);
+  color: var(--jal-light);
+}
+
+.stepLine {
+  flex: 1;
+  height: 2px;
+  background: var(--jal-line);
+}
+
+.stepDone .stepMark {
+  border-color: var(--obsidian);
+  background: var(--obsidian);
+}
+
+.stepDone:not(.stepCurrent) .stepLine {
+  background: var(--obsidian);
+}
+
+.stepCurrent .stepMark {
+  background: var(--sulfur);
+  color: var(--obsidian);
+}
+
+.stepNext .stepMark {
+  border: 2px dashed var(--obsidian);
+}
+
+.stepLabel {
+  padding-right: 4px;
+  font-size: var(--step-label);
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.stepDone .stepLabel,
+.stepNext .stepLabel {
+  color: var(--ink);
+}
+
+.stepCurrent .stepLabel {
+  font-weight: 800;
+}
+
+.stepTime {
+  font-size: var(--step-caption);
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.stepNext .stepTime {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+/* Six columns need about 600 px for their labels; a narrower panel stacks the steps. */
+@container (max-width: 600px) {
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .step {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+    min-height: 44px;
+  }
+
+  .stepTrack {
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .stepLine {
+    width: 2px;
+    height: auto;
+    min-height: 20px;
+  }
+}
+
+/* Map */
+
+.mapFrame {
+  flex: 1;
+  min-height: 420px;
+  border-top: 1px solid var(--jal-line);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--jal-line);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--step-caption);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* Same round dots the map draws. */
+.legendDot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1px var(--jal-line);
+}
+
+.legendNote {
+  font-size: var(--step-caption);
+  color: var(--ink-3);
+}
+
+/* Teams */
+
+.teamList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--jal-deep);
+}
+
+.teamMark {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.teamMark_ok {
+  background: var(--thermal);
+}
+
+.teamMark_busy {
+  background: var(--sulfur);
+  box-shadow: inset 0 0 0 1.5px var(--sulfur-text);
+}
+
+.teamMark_off {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--ink-3);
+}
+
+.teamName {
+  flex: 1;
+  font-size: var(--step-label);
+  font-weight: 700;
+}
+
+.teamMeta {
+  font-size: var(--step-caption);
+  font-weight: 500;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Published map */
+
+.releaseBody {
+  display: grid;
+  gap: 12px;
+  padding: 2px 16px 16px;
+}
+
+.releaseLine {
+  font-size: var(--step-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.releaseDrafts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.releaseDraftText {
+  flex: 1 1 200px;
+  font-size: var(--step-caption);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/*
+ * From 1200 px the map fills the left column beside the register, the teams and the
+ * published version, as in the panel's design; the chart runs below at full width.
+ */
+@media (min-width: 1200px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-areas:
+      'map register'
+      'map teams'
+      'map release'
+      'chart chart';
+    align-items: start;
+  }
+
+  .map {
+    align-self: stretch;
+  }
+
+  /* The map takes whatever height the column has; it redraws itself on resize. */
+  .mapFrame {
+    position: relative;
+  }
+
+  .mapFrame > div {
+    position: absolute;
+    inset: 0;
+    height: auto !important;
+  }
+
+  /* "Sin internet no se carga el mapa base…" sits on top of the map, clear of the zoom
+     buttons and of the attribution. */
+  .mapFrame > p {
+    position: absolute;
+    top: 0;
+    left: 54px;
+    right: 0;
+    z-index: 900;
+    margin: 0;
+    padding: 6px 10px;
+    background: var(--sulfur-tint);
+  }
+
+  .colPlace {
+    display: none;
+  }
+
+  .inlinePlace {
+    display: inline;
+  }
+}
+
+@media (max-width: 899px) {
+  .figureRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .figure:nth-child(3) {
+    border-left: none;
+  }
+
+  .figure:nth-child(n + 3) {
+    border-top: 1px solid var(--jal-line);
+  }
+}
+
+@media (max-width: 699px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'register'
+      'map'
+      'teams'
+      'release'
+      'chart';
+  }
+
+  .tableWrap {
+    display: none;
+  }
+
+  .list {
+    display: block;
+  }
+
+  .alert,
+  .stale {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .alertSign {
+    display: none;
+  }
+
+  .figure {
+    padding: 12px;
+  }
+
+  .mapFrame {
+    min-height: 300px;
+  }
+}

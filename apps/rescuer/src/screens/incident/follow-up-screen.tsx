@@ -1,14 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { IncidentTimeline, resolutionText } from '@/components/incident-parts';
 import { OperationScreen } from '@/components/shell';
-import { Button, Card, Notice, Txt } from '@/components/ui';
+import { Button, Notice, Txt } from '@/components/ui';
 import { formatTime } from '@/constants/format';
 import { STATUS_LABEL } from '@/constants/incident-status';
 import { useIncidentDetail } from '@/hooks/use-incident-detail';
 import type { IncidentStatus } from '@/types/models';
-import { color, space } from '@/constants/theme';
+import { space, tabular } from '@/constants/theme';
 
 /** R06 · Follow-up: the history recorded by the server. Links to R05, R04 and R07. */
 export default function FollowUpScreen() {
@@ -17,7 +17,7 @@ export default function FollowUpScreen() {
 
   if (!detail) {
     return (
-      <OperationScreen title="Seguimiento">
+      <OperationScreen title="Seguimiento" back={`/incidente/${id}`}>
         {loaded ? (
           <Notice tone="warning">{error?.message ?? 'No encontramos este incidente.'}</Notice>
         ) : (
@@ -32,34 +32,33 @@ export default function FollowUpScreen() {
   const next = detail.allowedTransitions.find((status) => status !== 'cerrado');
   const canClose = detail.allowedTransitions.includes('cerrado');
   const canUpdate = Boolean(next);
+  const resolution = resolutionText(detail);
+  const closed = detail.status === 'cerrado';
 
   return (
-    <OperationScreen title="Seguimiento">
-      <Card tone={detail.status === 'cerrado' ? 'soft' : 'success'}>
-        <Txt variant="section" tone="success">
-          {detail.folio} · {statusHeadline(detail.status)}
+    <OperationScreen title="Seguimiento" subtitle={detail.title} back={`/incidente/${detail.folio}`}>
+      <View style={styles.head}>
+        <Txt variant="display" tone="textPrimary" style={tabular}>
+          {detail.folio}
         </Txt>
-        <Txt variant="support" style={styles.cardHint}>
-          Última actualización confirmada: {formatTime(lastEvent?.createdAt ?? detail.updatedAt)}
-          {resolutionText(detail) ? ` · ${resolutionText(detail)}` : ''}
+        <Txt variant="section" tone={closed ? 'textSecondary' : 'success'}>
+          {statusHeadline(detail.status)}
         </Txt>
-      </Card>
+        <Txt variant="support" style={tabular}>
+          {`Última actualización confirmada a las ${formatTime(lastEvent?.createdAt ?? detail.updatedAt)}.`}
+          {resolution ? ` ${resolution}.` : ''}
+        </Txt>
+      </View>
 
       {error && error.kind !== 'http' ? (
-        <Notice tone="warning" style={styles.timeline}>
+        <Notice tone="warning" style={styles.notice}>
           Sin conexión con el servidor: el historial puede no estar al día.
         </Notice>
       ) : null}
 
       <IncidentTimeline
         events={detail.events}
-        nextStep={
-          next
-            ? `Registrar ${STATUS_LABEL[next].toLocaleLowerCase('es-MX')}`
-            : canClose
-              ? 'Cerrar el incidente'
-              : undefined
-        }
+        nextStep={next ? `Registrar ${STATUS_LABEL[next].toLocaleLowerCase('es-MX')}` : canClose ? 'Cerrar el incidente' : undefined}
         style={styles.timeline}
       />
 
@@ -67,7 +66,7 @@ export default function FollowUpScreen() {
         label="Actualizar estado"
         onPress={() => router.push(`/incidente/${detail.folio}/estado`)}
         disabled={!canUpdate}
-        disabledHint={canUpdate ? undefined : detail.status === 'cerrado' ? 'El incidente ya está cerrado.' : 'No hay una etapa siguiente para tu cuenta.'}
+        disabledHint={canUpdate ? undefined : closed ? 'El incidente ya está cerrado.' : 'No hay una etapa siguiente para tu cuenta.'}
         style={styles.action}
       />
       <Button label="Ver mapa" kind="secondary" onPress={() => router.push(`/incidente/${detail.folio}/mapa`)} style={styles.actionGap} />
@@ -76,7 +75,7 @@ export default function FollowUpScreen() {
         kind="secondary"
         onPress={() => router.push(`/incidente/${detail.folio}/cierre`)}
         disabled={!canClose}
-        disabledHint={canClose ? undefined : 'El cierre se habilita cuando el incidente llega a "En sitio" o "Evacuado".'}
+        disabledHint={canClose ? undefined : 'El cierre se habilita cuando el incidente llega a «En sitio» o «Evacuado».'}
         style={styles.actionGap}
       />
     </OperationScreen>
@@ -91,8 +90,10 @@ function statusHeadline(status: IncidentStatus): string {
 }
 
 const styles = StyleSheet.create({
-  cardHint: { marginTop: 6, color: color.textSecondary },
-  timeline: { marginTop: space.md },
-  action: { marginTop: space.md },
+  head: { gap: 4, paddingBottom: space.md },
+  notice: { marginBottom: space.md },
+  timeline: {},
+  action: { marginTop: space.lg },
   actionGap: { marginTop: 12 },
 });
+

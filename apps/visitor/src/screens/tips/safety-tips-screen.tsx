@@ -1,18 +1,17 @@
-import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { Button } from '@/components/buttons';
-import { Badge, Notice, SkeletonCard } from '@/components/feedback';
+import { Badge, CheckLine, Notice, SkeletonCard } from '@/components/feedback';
+import { Icon, type IconName } from '@/components/icon';
 import { Screen } from '@/components/layout';
 import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
 import { formatDate, formatTime } from '@/data/report-presentation';
 import { useAppState } from '@/hooks/use-app-state';
 import type { PackTip } from '@/services/content-pack';
-import { color, iconSize, space } from '@/constants/theme';
+import { color, space } from '@/constants/theme';
 
 /**
  * V13 · Safety tips, V13-a · Tips not saved, V13-b · Loading.
@@ -38,14 +37,25 @@ export default function SafetyTipsScreen() {
 
   return (
     <Screen>
-      <Txt variant="section" style={styles.header}>
+      <Txt variant="display" accessibilityRole="header" style={styles.header}>
         Consejos de seguridad
       </Txt>
 
-      <Badge
-        label={`Guardados en este dispositivo · ${formatDate(stored.downloadedAt)} ${formatTime(stored.downloadedAt)}`}
-        tone="success"
-      />
+      <CheckLine text={`Guardados en este teléfono el ${formatDate(stored.downloadedAt)} a las ${formatTime(stored.downloadedAt)}`} />
+
+      {highlighted.map((tip) => (
+        <Card key={tip.id} tone="soft" style={styles.highlight}>
+          <View style={styles.highlightHead}>
+            <Icon name={TIP_ICON[tip.icon] ?? 'senal'} size={22} />
+            <Txt variant="subtitle" style={styles.highlightTitle}>
+              {tip.title}
+            </Txt>
+          </View>
+          <Txt variant="body" style={styles.highlightBody}>
+            {tip.body}
+          </Txt>
+        </Card>
+      ))}
 
       <View style={styles.list}>
         {list.map((tip) => (
@@ -53,27 +63,29 @@ export default function SafetyTipsScreen() {
         ))}
       </View>
 
-      {highlighted.map((tip) => (
-        <Card key={tip.id} tone="soft" style={styles.fallback}>
-          <Txt variant="subtitle">{tip.title}</Txt>
-          <Txt variant="body" style={styles.fallbackBody}>
-            {tip.body}
-          </Txt>
-        </Card>
-      ))}
-
       <Txt variant="caption" tone="textMuted" style={styles.footer}>
-        Contenido publicado por la administración del parque, pendiente de validación en
-        campo. Disponible sin conexión porque se guardó en este teléfono.
+        Contenido publicado por la administración del parque, pendiente de validación en campo.
+        Disponible sin conexión porque se guardó en este teléfono.
       </Txt>
     </Screen>
   );
 }
 
+const TIP_ICON: Record<PackTip['icon'], IconName> = {
+  signpost: 'senal',
+  water: 'water',
+  battery: 'battery',
+  weather: 'weather',
+  shield: 'shield',
+  map: 'map',
+  alert: 'alert',
+  folder: 'folder',
+};
+
 function TipRow({ tip }: { tip: PackTip }) {
   return (
     <View style={styles.tipRow}>
-      <TipIcon icon={tip.icon} />
+      <Icon name={TIP_ICON[tip.icon] ?? 'senal'} size={24} />
       <View style={styles.tipText}>
         <Txt variant="bodyStrong">{tip.title}</Txt>
         <Txt variant="support" style={styles.tipBody}>
@@ -84,43 +96,22 @@ function TipRow({ tip }: { tip: PackTip }) {
   );
 }
 
-const FEATHER_ICON: Partial<Record<PackTip['icon'], React.ComponentProps<typeof Feather>['name']>> = {
-  water: 'droplet',
-  battery: 'battery',
-  weather: 'cloud',
-  shield: 'shield',
-  map: 'map',
-  alert: 'alert-triangle',
-  folder: 'folder',
-};
-
-function TipIcon({ icon }: { icon: PackTip['icon'] }) {
-  const name = FEATHER_ICON[icon];
-  if (name) return <Feather name={name} size={iconSize.md} color={color.primary} />;
-  // Feather has no trail-sign icon, so it is drawn here.
-  return (
-    <Svg width={iconSize.md} height={iconSize.md} viewBox="0 0 24 24">
-      <Path d="M4 9h12l3 3-3 3H4z" stroke={color.primary} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
-    </Svg>
-  );
-}
-
 /** V13-a: no local copy of the tips. */
 function MissingBody() {
   const { health, download } = useAppState();
   const online = health?.state === 'disponible';
   return (
     <Screen>
-      <Txt variant="section" style={styles.header}>
+      <Txt variant="display" accessibilityRole="header" style={styles.header}>
         Consejos de seguridad
       </Txt>
-      <Feather name="file-text" size={44} color={color.textPrimary} style={styles.missingGlyph} />
-      <Txt variant="display" style={styles.missingTitle}>
+      <Icon name="doc" size={40} weight={2.2} />
+      <Txt variant="section" style={styles.missingTitle}>
         Consejos no disponibles
       </Txt>
       <Txt variant="body" style={styles.missingBody}>
-        No hay una copia de las recomendaciones guardada en este dispositivo. No podemos
-        mostrar artículos sin conexión.
+        No hay una copia de las recomendaciones guardada en este teléfono. No podemos mostrar
+        artículos sin conexión.
       </Txt>
       <Notice tone="info" style={styles.missingNotice}>
         {online
@@ -140,39 +131,40 @@ function MissingBody() {
 function LoadingBody() {
   return (
     <Screen>
-      <Txt variant="section" style={styles.header}>
+      <Txt variant="display" accessibilityRole="header" style={styles.header}>
         Consejos de seguridad
       </Txt>
-      <Badge label="Leyendo recursos locales" tone="info" />
-      <Txt variant="display" style={styles.missingTitle}>
-        Cargando consejos
-      </Txt>
+      <Badge label="Leyendo la copia guardada" tone="info" />
       <Txt variant="body" style={styles.missingBody}>
-        Estamos revisando la copia almacenada en este dispositivo.
+        Estamos revisando la copia almacenada en este teléfono.
       </Txt>
       <View style={styles.skeletons}>
         <SkeletonCard />
         <SkeletonCard />
         <SkeletonCard />
       </View>
-      <Txt variant="caption" tone="textMuted" style={styles.footer}>
-        Si la lectura falla, se muestra contenido no disponible, no una lista vacía de
-        consejos.
-      </Txt>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   header: { marginTop: space.md, marginBottom: 12 },
-  list: { marginTop: space.md, gap: space.md },
-  tipRow: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
+  highlight: { marginTop: space.md },
+  highlightHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  highlightTitle: { flex: 1 },
+  highlightBody: { marginTop: 8, color: color.textSecondary },
+  list: { marginTop: space.md, borderTopWidth: 1, borderTopColor: color.border },
+  tipRow: {
+    flexDirection: 'row',
+    gap: 14,
+    alignItems: 'flex-start',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: color.border,
+  },
   tipText: { flex: 1 },
   tipBody: { marginTop: 4 },
-  fallback: { marginTop: space.lg },
-  fallbackBody: { marginTop: 10, color: color.textSecondary },
-  footer: { marginTop: 12 },
-  missingGlyph: { marginTop: space.sm },
+  footer: { marginTop: space.md },
   missingTitle: { marginTop: space.md },
   missingBody: { marginTop: 12, color: color.textSecondary },
   missingNotice: { marginTop: space.md },

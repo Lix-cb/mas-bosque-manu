@@ -20,7 +20,7 @@ export type ReportView = {
 
 export function formatTime(iso: string | null | undefined): string {
   if (!iso) return '--:--';
-  return new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
 
 export function formatDate(iso: string | null | undefined): string {
@@ -52,7 +52,7 @@ const TITLE: Record<IncidentStatus, string> = {
 };
 
 export function presentReport(record: OutboxRecord): ReportView {
-  const device: Row = { state: 'done', detail: `Guardada a las ${formatTime(record.createdAt)} · ID ${shortId(record)}` };
+  const device: Row = { state: 'done', detail: `Guardada a las ${formatTime(record.createdAt)} con el identificador ${shortId(record)}` };
 
   if (record.delivery !== 'recibida' || !record.report) {
     const rescuer: Row = { state: 'pending', detail: 'Ningún rescatista la ha aceptado' };
@@ -85,7 +85,7 @@ export function presentReport(record: OutboxRecord): ReportView {
         badgeTone: 'warning',
         cycle: {
           device,
-          server: { state: 'pending', detail: `Sin respuesta · último intento ${formatTime(record.lastAttemptAt)}` },
+          server: { state: 'pending', detail: `Sin respuesta; último intento a las ${formatTime(record.lastAttemptAt)}` },
           rescuer,
         },
         notice: {
@@ -101,7 +101,7 @@ export function presentReport(record: OutboxRecord): ReportView {
       badgeTone: 'warning',
       cycle: {
         device,
-        server: { state: 'pending', detail: `No recibida · último intento ${formatTime(record.lastAttemptAt)}` },
+        server: { state: 'pending', detail: `No recibida; último intento a las ${formatTime(record.lastAttemptAt)}` },
         rescuer,
       },
       notice: {
@@ -116,11 +116,11 @@ export function presentReport(record: OutboxRecord): ReportView {
   const report = record.report;
   const server: Row = {
     state: 'done',
-    detail: `Folio ${report.folio} · ${formatTime(report.receivedAt)}`,
+    detail: `Folio ${report.folio}, registrado a las ${formatTime(report.receivedAt)}`,
   };
   const accepted = report.acceptedAt !== null;
   const rescuer: Row = accepted
-    ? { state: 'done', detail: `${report.assigneeLabel ?? 'Un rescatista'} · ${formatTime(report.acceptedAt)}` }
+    ? { state: 'done', detail: `${report.assigneeLabel ?? 'Un rescatista'}, a las ${formatTime(report.acceptedAt)}` }
     : { state: 'pending', detail: 'Ningún rescatista la ha aceptado todavía' };
 
   const notices: Record<IncidentStatus, string> = {
@@ -134,7 +134,7 @@ export function presentReport(record: OutboxRecord): ReportView {
 
   return {
     title: TITLE[report.status],
-    badgeLabel: report.isTest ? 'Prueba local · Confirmado por el servidor' : 'Confirmado por el servidor',
+    badgeLabel: report.isTest ? 'Prueba local, confirmada por el servidor' : 'Confirmada por el servidor',
     badgeTone: 'success',
     cycle: { device, server, rescuer },
     notice: { tone: report.status === 'nueva' ? 'warning' : 'success', text: notices[report.status] },

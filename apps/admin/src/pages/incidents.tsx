@@ -1,4 +1,4 @@
-import { Inbox, Plus, Search } from 'lucide-react';
+import { Inbox, Plus, Search } from '../components/icons';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -46,6 +46,24 @@ export function IncidentsPage() {
         subtitle="Seguimiento de solicitudes recibidas"
         actions={loadedAt ? <Tag tone="info">{`Actualizado ${formatTime(loadedAt)}`}</Tag> : undefined}
       />
+
+      {highlight ? (
+        <div className={styles.alertField} role="status">
+          <h2 className={styles.alertTitle}>{`${highlight.folio} sin asignar desde las ${formatTime(highlight.receivedAt)}`}</h2>
+          <p className={styles.alertBody}>{`${highlight.title}, ${highlight.zoneLabel}. Ningún rescatista lo ha tomado.`}</p>
+          <div className={styles.alertActions}>
+            <button type="button" className={`${styles.alertButton} ${styles.alertButtonMain}`} onClick={() => navigate(`/incidentes/${highlight.folio}#asignar`)}>
+              Asignar equipo
+            </button>
+            <button type="button" className={styles.alertButton} onClick={() => navigate(`/incidentes/${highlight.folio}`)}>
+              Ver detalle
+            </button>
+            <button type="button" className={styles.alertButton} onClick={() => navigate(`/incidentes/${highlight.folio}#estado`)}>
+              Actualizar estado
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className={styles.toolbar}>
         <ChipGroup
@@ -140,25 +158,6 @@ export function IncidentsPage() {
         )}
       </Card>
 
-      {highlight ? (
-        <div className={styles.highlight}>
-          <h2 className={styles.highlightTitle}>{highlight.folio} · Atención pendiente</h2>
-          <p className={styles.highlightBody}>
-            {highlight.title} · {highlight.zoneLabel} · Rescatista no asignado · recibido {formatTime(highlight.receivedAt)}
-          </p>
-          <div className={styles.highlightActions}>
-            <Button kind="secondary" onClick={() => navigate(`/incidentes/${highlight.folio}`)}>
-              Ver detalle
-            </Button>
-            <Button kind="secondary" onClick={() => navigate(`/incidentes/${highlight.folio}#asignar`)}>
-              Asignar
-            </Button>
-            <Button kind="secondary" onClick={() => navigate(`/incidentes/${highlight.folio}#estado`)}>
-              Actualizar
-            </Button>
-          </div>
-        </div>
-      ) : null}
 
       <Notice tone="admin">
         Cada cambio se valida en el servidor y queda registrado con el usuario y la hora en el

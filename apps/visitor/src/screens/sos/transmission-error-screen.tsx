@@ -1,16 +1,16 @@
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/buttons';
 import { Notice } from '@/components/feedback';
+import { Icon } from '@/components/icon';
 import { Screen, TopBar } from '@/components/layout';
-import { Card } from '@/components/surfaces';
+import { LavaButton, Slab } from '@/components/slab';
 import { Txt } from '@/components/typography';
 import { formatDate, formatTime, shortId } from '@/data/report-presentation';
 import { useAppState } from '@/hooks/use-app-state';
-import { color, space } from '@/constants/theme';
+import { color, space, tabular } from '@/constants/theme';
 
 import { backToHome, shownConfirmations } from './navigation';
 
@@ -47,6 +47,7 @@ export default function TransmissionErrorScreen() {
 
   const timedOut = activeRecord.delivery === 'sin_confirmar';
   const rejected = activeRecord.delivery === 'rechazada';
+  const attempts = `${activeRecord.attempts} ${activeRecord.attempts === 1 ? 'intento' : 'intentos'}`;
 
   const retry = async () => {
     setRetrying(true);
@@ -59,14 +60,27 @@ export default function TransmissionErrorScreen() {
   };
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        rejected ? undefined : (
+          <Slab inset>
+            <LavaButton
+              label={retrying ? 'Reintentando…' : 'Reintentar envío'}
+              onPress={() => void retry()}
+              disabled={retrying}
+              accessibilityHint="Vuelve a enviar la misma solicitud, sin duplicarla"
+            />
+          </Slab>
+        )
+      }
+    >
       <TopBar title="Estado de emergencia" onBack={backToHome} />
 
       <View style={styles.glyph}>
-        <Feather name="alert-circle" size={52} color={color.danger} />
+        <Icon name="error" size={44} tint={color.lava} weight={2.2} />
       </View>
 
-      <Txt variant="display" style={styles.title}>
+      <Txt variant="display" accessibilityRole="header" style={styles.title}>
         {rejected ? 'Solicitud rechazada' : 'Alerta pendiente'}
       </Txt>
 
@@ -80,23 +94,22 @@ export default function TransmissionErrorScreen() {
         {rejected
           ? `El servidor rechazó los datos: ${activeRecord.lastFailure?.message ?? 'motivo desconocido'}.`
           : timedOut
-            ? 'El servidor no respondió a tiempo: puede o no haber recibido tu alerta. Tu solicitud permanece guardada en este dispositivo.'
-            : 'No pudimos confirmar el envío de tu alerta. Tu solicitud permanece guardada en este dispositivo.'}
+            ? 'El servidor no respondió a tiempo: puede o no haber recibido tu alerta. Tu solicitud sigue guardada en este teléfono.'
+            : 'No pudimos confirmar el envío de tu alerta. Tu solicitud sigue guardada en este teléfono.'}
       </Txt>
 
-      <Card style={styles.card}>
-        <Txt variant="subtitle">
-          {hasRetried ? `${shortId(activeRecord)} · Mismo identificador` : `${shortId(activeRecord)} · ${formatTime(activeRecord.createdAt)}`}
+      <View style={styles.record}>
+        <Txt variant="subtitle" style={tabular}>
+          {hasRetried ? `${shortId(activeRecord)}, mismo identificador` : shortId(activeRecord)}
         </Txt>
-        <Txt variant="support" style={styles.cardLine}>
-          Creación {formatDate(activeRecord.createdAt)} · {formatTime(activeRecord.createdAt)}
+        <Txt variant="support" style={[styles.recordLine, tabular]}>
+          {`Creada el ${formatDate(activeRecord.createdAt)} a las ${formatTime(activeRecord.createdAt)}`}
         </Txt>
-        <Txt variant="support">
-          Guardada en este teléfono · {activeRecord.attempts} {activeRecord.attempts === 1 ? 'intento' : 'intentos'}, el último a las{' '}
-          {formatTime(activeRecord.lastAttemptAt)}
+        <Txt variant="support" style={tabular}>
+          {`Guardada en este teléfono. ${attempts}, el último a las ${formatTime(activeRecord.lastAttemptAt)}.`}
         </Txt>
         {activeRecord.lastFailure ? <Txt variant="support">Motivo: {activeRecord.lastFailure.message}</Txt> : null}
-      </Card>
+      </View>
 
       {hasRetried ? null : (
         <Notice tone="danger" style={styles.notice}>
@@ -106,22 +119,14 @@ export default function TransmissionErrorScreen() {
         </Notice>
       )}
 
-      {rejected ? null : (
-        <Button
-          label={retrying ? 'Reintentando…' : 'Reintentar envío'}
-          onPress={() => void retry()}
-          disabled={retrying}
-          style={styles.action}
-        />
-      )}
-      <Button label="Ver mapa" kind="secondary" onPress={() => router.push('/(tabs)/mapa')} style={styles.actionGap} />
-      <Button label="Ver consejos" kind="secondary" onPress={() => router.push('/(tabs)/consejos')} style={styles.actionGap} />
-
-      <Txt variant="caption" tone="textMuted" style={styles.footer}>
-        Esta versión solo llega al servidor del parque a través de su red Wi-Fi. Fuera de esa
-        red el envío seguirá fallando: no asumas que la ayuda va en camino y usa cualquier otro
-        medio disponible.
+      <Txt variant="support" style={styles.wifi}>
+        Esta versión solo llega al servidor del parque a través de su red Wi-Fi. Fuera de esa red el
+        envío seguirá fallando: no asumas que la ayuda va en camino y usa cualquier otro medio
+        disponible.
       </Txt>
+
+      <Button label="Ver mapa" kind="secondary" onPress={() => router.push('/(tabs)/mapa')} style={styles.action} />
+      <Button label="Ver consejos" kind="secondary" onPress={() => router.push('/(tabs)/consejos')} style={styles.actionGap} />
     </Screen>
   );
 }
@@ -131,10 +136,10 @@ const styles = StyleSheet.create({
   title: { marginTop: space.md },
   leadNotice: { marginTop: 12 },
   lead: { marginTop: 12, color: color.textSecondary },
-  card: { marginTop: space.md },
-  cardLine: { marginTop: 6 },
+  record: { marginTop: space.md, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.border, gap: 2 },
+  recordLine: { marginTop: 4 },
   notice: { marginTop: space.md },
-  action: { marginTop: space.md },
+  wifi: { marginTop: space.md },
+  action: { marginTop: space.lg },
   actionGap: { marginTop: 12 },
-  footer: { marginTop: 12 },
 });

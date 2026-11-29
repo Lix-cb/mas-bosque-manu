@@ -3,14 +3,20 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState, type 
 import { AppState } from 'react-native';
 
 import { ApiError, apiRequest, checkServer, type HealthResult } from '@/services/api';
+import { forReferences, isContentPack, type StoredReferences } from '@/services/content-pack';
+import { diffPacks, mergeUpdates, type PackUpdate } from '@/services/pack-changes';
 import { automaticServerUrl, normalizeServerUrl, serverAddress } from '@/services/server';
 import {
   clearSession,
+  loadMapUpdate,
   loadPendingActions,
+  loadReferences,
   loadServerUrl,
   loadSession,
+  saveMapUpdate,
   saveProfile,
   savePendingActions,
+  saveReferences,
   saveServerUrl,
   saveSession,
 } from '@/services/storage';
@@ -26,12 +32,15 @@ import type {
 
 /**
  * State of the rescuer app: the staff session, the incident inbox (refreshed from
- * the server while the app is open) and the changes the server has not confirmed.
- * The list always shows the last state the server confirmed.
+ * the server while the app is open), the changes the server has not confirmed, and
+ * the park references for the maps (kept on the phone, updated when the admin
+ * publishes). The list always shows the last state the server confirmed.
  */
 
 const INBOX_INTERVAL_MS = 5_000;
 const HEALTH_INTERVAL_MS = 15_000;
+/** Minimum time between two checks of the published map version. */
+const REFERENCES_INTERVAL_MS = 15_000;
 /** The inbox shows closed incidents from the last three days. */
 const INBOX_PATH = '/incidents?closedWithinHours=72&limit=200';
 
@@ -80,6 +89,12 @@ export type AppStateValue = {
   discardPending: (actionId: string) => Promise<void>;
 
   setAvailability: (availability: StaffAvailability) => Promise<void>;
+
+  /** Park references for the maps, saved on the phone (null until the first download). */
+  references: StoredReferences | null;
+  /** What the last map updates changed, until the rescuer dismisses the notice. */
+  mapUpdate: PackUpdate | null;
+  dismissMapUpdate: () => Promise<void>;
 };
 
 export const AppStateContext = createContext<AppStateValue | null>(null);
@@ -111,10 +126,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAction[]>([]);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  const [references, setReferences] = useState<StoredReferences | null>(null);
+  const [mapUpdate, setMapUpdate] = useState<PackUpdate | null>(null);
 
   const tokenRef = useRef<string | null>(null);
   const pendingRef = useRef<PendingAction[]>([]);
   const healthRef = useRef<HealthResult | null>(null);
+  const referencesRef = useRef<StoredReferences | null>(null);
+  const mapUpdateRef = useRef<PackUpdate | null>(null);
+  const syncingReferences = useRef(false);
+  const lastReferencesCheck = useRef(0);
 
   const serverUrl = customUrl ?? automaticServerUrl();
 
@@ -228,6 +249,56 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [persistPending],
   );
 
+  /**
+   * Downloads the park references when the admin published a new version, keeps them
+   * on the phone and records what changed for the "Mapa actualizado" notice. The first
+   * download has nothing to compare with, so it shows no notice. Without a server the
+   * saved copy stays.
+   */
+  const syncReferences = useCallback(async () => {
+    if (syncingReferences.current) return;
+    syncingReferences.current = true;
+    lastReferencesCheck.current = Date.now();
+    try {
+      const remote = await apiRequest<{ version?: unknown }>('/public/content-pack/version', { timeoutMs: 5000 });
+      const current = referencesRef.current;
+      if (typeof remote.version !== 'string' || remote.version === current?.pack.version) return;
+      const body = await apiRequest<unknown>('/public/content-pack', { timeoutMs: 20_000 });
+      // An incomplete or unexpected answer is never stored.
+      if (!isContentPack(body)) return;
+      const next: StoredReferences = { pack: forReferences(body), savedAt: new Date().toISOString() };
+      await saveReferences(next);
+      referencesRef.current = next;
+      setReferences(next);
+      if (!current) return;
+      // Tips are for visitors; the rescuer notice lists trails, places and signs.
+      const { changes } = diffPacks(current.pack, next.pack);
+      if (changes.length === 0) return;
+      const merged = mergeUpdates(mapUpdateRef.current, {
+        version: next.pack.version,
+        publishedAt: next.pack.publishedAt ?? null,
+        receivedAt: next.savedAt,
+        changes,
+        tips: [],
+      });
+      // Added and removed again before the rescuer looked: nothing left to tell.
+      const update = merged.changes.length > 0 ? merged : null;
+      mapUpdateRef.current = update;
+      setMapUpdate(update);
+      await saveMapUpdate(update).catch(() => undefined);
+    } catch {
+      // No server or an interrupted answer: keep the saved copy; the next check retries.
+    } finally {
+      syncingReferences.current = false;
+    }
+  }, []);
+
+  const dismissMapUpdate = useCallback(async () => {
+    mapUpdateRef.current = null;
+    setMapUpdate(null);
+    await saveMapUpdate(null);
+  }, []);
+
   const checkServerNow = useCallback(async () => {
     const result = await checkServer();
     const previous = healthRef.current;
@@ -238,8 +309,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (pendingRef.current.length > 0) void retryPending();
       if (previous?.state !== 'disponible') void refreshIncidents();
     }
+    // Map references are public: they update even before signing in.
+    if (
+      result.state === 'disponible' &&
+      (previous?.state !== 'disponible' || Date.now() - lastReferencesCheck.current > REFERENCES_INTERVAL_MS)
+    ) {
+      void syncReferences();
+    }
     return result;
-  }, [refreshIncidents, retryPending]);
+  }, [refreshIncidents, retryPending, syncReferences]);
 
   const setServerUrl = useCallback(
     async (url: string | null) => {
@@ -295,7 +373,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const [savedUrl, savedPending, saved] = await Promise.all([loadServerUrl(), loadPendingActions(), loadSession()]);
+      const [savedUrl, savedPending, saved, savedReferences, savedUpdate] = await Promise.all([
+        loadServerUrl(),
+        loadPendingActions(),
+        loadSession(),
+        loadReferences(),
+        loadMapUpdate(),
+      ]);
       if (cancelled) return;
       if (savedUrl) {
         setCustomUrl(savedUrl);
@@ -303,6 +387,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       }
       pendingRef.current = savedPending;
       setPending(savedPending);
+      // Set before the first server check, so a quick update compares with the saved copy.
+      referencesRef.current = savedReferences;
+      setReferences(savedReferences);
+      mapUpdateRef.current = savedReferences ? savedUpdate : null;
+      setMapUpdate(savedReferences ? savedUpdate : null);
 
       if (!saved) {
         setSession('sin_sesion');
@@ -387,6 +476,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       retryPending,
       discardPending,
       setAvailability,
+      references,
+      mapUpdate,
+      dismissMapUpdate,
     }),
     [
       session,
@@ -412,6 +504,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       retryPending,
       discardPending,
       setAvailability,
+      references,
+      mapUpdate,
+      dismissMapUpdate,
     ],
   );
 

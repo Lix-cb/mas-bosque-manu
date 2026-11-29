@@ -111,7 +111,10 @@ export type Trail = {
   incidentCount: number;
 };
 
-export type PointKind = 'kit' | 'mirador' | 'acceso' | 'senal' | 'otro';
+export type PointKind = 'kit' | 'auxilio' | 'riesgo' | 'acceso' | 'mirador' | 'referencia' | 'otro' | 'senal';
+
+/** The version of the visitor download and when it was published (null before migration 003). */
+export type CatalogRelease = { version: string; publishedAt: string | null };
 
 export type Kit = {
   contents: string;

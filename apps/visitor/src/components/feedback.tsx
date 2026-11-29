@@ -1,25 +1,25 @@
-import { Feather } from '@expo/vector-icons';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Diamond, Icon, type IconName } from '@/components/icon';
 import { Txt } from '@/components/typography';
-import { color, radius, space } from '@/constants/theme';
+import { color, space } from '@/constants/theme';
 
 export type Tone = 'info' | 'success' | 'warning' | 'danger' | 'neutral';
 
-const toneTokens: Record<Tone, { surface: string; border: string; text: string }> = {
-  info: { surface: color.infoSurface, border: color.infoBorder, text: color.infoText },
-  success: { surface: color.successSurface, border: color.successBorder, text: color.successText },
-  warning: { surface: color.warningSurface, border: color.warningBorder, text: color.warningText },
-  danger: { surface: color.dangerSurface, border: color.dangerBorder, text: color.dangerText },
-  neutral: { surface: color.neutralSurface, border: color.border, text: color.neutralText },
+const toneTokens: Record<Tone, { surface: string; border: string; text: string; mark: string }> = {
+  info: { surface: color.infoSurface, border: color.infoBorder, text: color.infoText, mark: color.slab },
+  success: { surface: color.successSurface, border: color.successBorder, text: color.successText, mark: color.thermal },
+  warning: { surface: color.warningSurface, border: color.warningBorder, text: color.warningText, mark: color.sulfur },
+  danger: { surface: color.dangerSurface, border: color.dangerBorder, text: color.dangerText, mark: color.lava },
+  neutral: { surface: color.neutralSurface, border: color.border, text: color.neutralText, mark: color.textMuted },
 };
 
-const toneIcon: Record<Tone, React.ComponentProps<typeof Feather>['name']> = {
+const toneIcon: Record<Tone, IconName> = {
   info: 'info',
-  success: 'check-circle',
-  warning: 'alert-triangle',
-  danger: 'alert-circle',
-  neutral: 'circle',
+  success: 'confirmed',
+  warning: 'alert',
+  danger: 'error',
+  neutral: 'diamond',
 };
 
 /**
@@ -41,7 +41,9 @@ export function Notice({
       accessibilityRole="alert"
       style={[styles.notice, { backgroundColor: t.surface, borderColor: t.border }, style]}
     >
-      <Feather name={toneIcon[tone]} size={16} color={t.text} style={styles.noticeIcon} />
+      <View style={styles.noticeIcon}>
+        <Icon name={toneIcon[tone]} size={18} tint={t.text} />
+      </View>
       <Txt variant="support" style={[styles.noticeText, { color: t.text }]}>
         {children}
       </Txt>
@@ -49,7 +51,7 @@ export function Notice({
   );
 }
 
-/** Small pill with a colored dot and a label. */
+/** Square tag with a diamond mark and a label. */
 export function Badge({
   label,
   tone = 'neutral',
@@ -61,21 +63,23 @@ export function Badge({
 }) {
   const t = toneTokens[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: t.surface }, style]}>
-      <View style={[styles.dot, { backgroundColor: t.text }]} />
-      <Txt variant="caption" style={{ color: t.text, fontWeight: '600' }}>
+    <View style={[styles.badge, { backgroundColor: t.surface, borderColor: t.border }, style]}>
+      <Diamond size={9} fill={t.mark} stroke={tone === 'warning' ? color.sulfurText : undefined} />
+      <Txt variant="caption" style={[styles.badgeLabel, { color: t.text }]}>
         {label}
       </Txt>
     </View>
   );
 }
 
-/** Static progress bar with a numeric label (V14-b). */
+/** Progress bar with a numeric label (V14-b). */
 export function ProgressBar({ percent, label }: { percent: number; label: string }) {
   const clamped = Math.max(0, Math.min(100, percent));
   return (
     <View>
-      <Badge label={label} tone="info" style={styles.progressBadge} />
+      <Txt variant="label" style={styles.progressLabel}>
+        {label}
+      </Txt>
       <View
         accessibilityRole="progressbar"
         accessibilityValue={{ now: clamped, min: 0, max: 100 }}
@@ -98,11 +102,24 @@ export function SkeletonCard() {
   );
 }
 
+/** A confirmed fact too long for a badge: a check and a line of support text. */
+export function CheckLine({ text, style }: { text: string; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.checkLine, style]}>
+      <Icon name="check" size={16} tint={color.thermal} />
+      <Txt variant="support" tone="successText" style={styles.checkLineText}>
+        {text}
+      </Txt>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  checkLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checkLineText: { flex: 1 },
   notice: {
     flexDirection: 'row',
-    gap: space.sm,
-    borderRadius: radius.md,
+    gap: 10,
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 12,
@@ -114,27 +131,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
-    borderRadius: radius.pill,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
+    borderWidth: 1,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
   },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  progressBadge: { marginBottom: space.sm },
+  badgeLabel: { fontWeight: '600' },
+  progressLabel: { marginBottom: space.sm },
   track: {
     height: 8,
-    borderRadius: 4,
-    backgroundColor: color.border,
+    backgroundColor: color.surfaceSoft,
     overflow: 'hidden',
   },
-  fill: { height: 8, borderRadius: 4, backgroundColor: color.primary },
+  fill: { height: 8, backgroundColor: color.slab },
   skeletonCard: {
     backgroundColor: color.surface,
-    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: color.border,
+    borderColor: color.divider,
     padding: space.md,
     gap: 10,
   },
-  skeletonLine: { height: 10, borderRadius: 5, backgroundColor: color.border },
-  skeletonAccent: { backgroundColor: color.successBorder },
+  skeletonLine: { height: 10, backgroundColor: color.surfaceSoft },
+  skeletonAccent: { backgroundColor: color.border },
 });

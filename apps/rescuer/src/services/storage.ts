@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 
+import { isStoredReferences, type StoredReferences } from '@/services/content-pack';
+import { isPackUpdate, type PackUpdate } from '@/services/pack-changes';
 import type { PendingAction, StaffProfile } from '@/types/models';
 
 /**
@@ -14,7 +16,39 @@ const KEYS = {
   serverUrl: 'mbm.rescatista.servidor.v1',
   lastEmail: 'mbm.rescatista.correo.v1',
   pending: 'mbm.rescatista.pendientes.v1',
+  /** Park references (trails, places, kits, risk zones, signs) for offline maps. */
+  references: 'mbm.rescatista.referencias.v1',
+  /** Changes of the last map updates, kept until the rescuer dismisses the notice. */
+  mapUpdate: 'mbm.rescatista.novedades.v1',
 } as const;
+
+async function readJson<T>(key: string, isValid: (value: unknown) => value is T): Promise<T | null> {
+  const raw = await AsyncStorage.getItem(key);
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isValid(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadReferences(): Promise<StoredReferences | null> {
+  return readJson(KEYS.references, isStoredReferences);
+}
+
+export async function saveReferences(references: StoredReferences): Promise<void> {
+  await AsyncStorage.setItem(KEYS.references, JSON.stringify(references));
+}
+
+export function loadMapUpdate(): Promise<PackUpdate | null> {
+  return readJson(KEYS.mapUpdate, isPackUpdate);
+}
+
+export async function saveMapUpdate(update: PackUpdate | null): Promise<void> {
+  if (update) await AsyncStorage.setItem(KEYS.mapUpdate, JSON.stringify(update));
+  else await AsyncStorage.removeItem(KEYS.mapUpdate);
+}
 
 export async function saveSession(token: string, profile: StaffProfile): Promise<void> {
   await SecureStore.setItemAsync(TOKEN_KEY, token);

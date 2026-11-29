@@ -1,15 +1,14 @@
-import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/buttons';
 import { Badge, Notice } from '@/components/feedback';
+import { Icon } from '@/components/icon';
 import { Screen, TopBar } from '@/components/layout';
-import { Card } from '@/components/surfaces';
 import { Txt } from '@/components/typography';
 import { formatDate, formatTime } from '@/data/report-presentation';
 import { useAppState } from '@/hooks/use-app-state';
-import { color, space } from '@/constants/theme';
+import { color, space, tabular } from '@/constants/theme';
 
 import { backToHome } from './navigation';
 
@@ -27,8 +26,8 @@ export default function AlertReceivedScreen() {
       <Screen>
         <TopBar title="Confirmación" onBack={backToHome} />
         <Notice tone="warning" style={styles.guard}>
-          El servidor todavía no ha confirmado esta solicitud. Esta pantalla solo aparece
-          cuando el servidor responde con un folio.
+          El servidor todavía no ha confirmado esta solicitud. Esta pantalla solo aparece cuando el
+          servidor responde con un folio.
         </Notice>
         <Button
           label="Ver estado de la alerta"
@@ -45,36 +44,34 @@ export default function AlertReceivedScreen() {
     <Screen>
       <TopBar title="Confirmación" onBack={backToHome} />
 
-      <View style={styles.markWrapper}>
-        <View style={styles.mark}>
-          <Feather name="check" size={48} color={color.primary} />
-        </View>
+      <View style={styles.mark}>
+        <Icon name="check" size={34} tint={color.surface} weight={2.6} />
       </View>
 
-      <Txt variant="display" center style={styles.title}>
+      <Txt variant="display" accessibilityRole="header" style={styles.title}>
         Alerta recibida
       </Txt>
 
-      <View style={styles.badgeRow}>
-        <Badge label="Acuse del servidor del parque" tone="success" />
-      </View>
+      <Badge label="Acuse del servidor del parque" tone="success" style={styles.badge} />
 
-      <Card style={styles.card}>
-        <Txt variant="section">{report.folio}</Txt>
-        <Txt variant="support" style={styles.cardLine}>
-          Recibida por el servidor: {formatDate(report.receivedAt)} · {formatTime(report.receivedAt)}
+      <View style={styles.record}>
+        <Txt variant="hero" style={tabular} accessibilityLabel={`Folio ${report.folio}`}>
+          {report.folio}
         </Txt>
-        <Txt variant="support">
-          Creación: {formatTime(activeRecord?.createdAt)} ·{' '}
+        <Txt variant="support" style={[styles.recordLine, tabular]}>
+          {`Recibida por el servidor el ${formatDate(report.receivedAt)} a las ${formatTime(report.receivedAt)}`}
+        </Txt>
+        <Txt variant="support" style={tabular}>
+          {`Creada a las ${formatTime(activeRecord?.createdAt)}. `}
           {accepted
-            ? `Aceptada por ${report.assigneeLabel ?? 'un rescatista'} a las ${formatTime(report.acceptedAt)}`
+            ? `Aceptada por ${report.assigneeLabel ?? 'un rescatista'} a las ${formatTime(report.acceptedAt)}.`
             : 'Ningún rescatista la ha aceptado aún.'}
         </Txt>
-      </Card>
+      </View>
 
       <Txt variant="body" style={styles.body}>
-        Mantén la calma y cuida tu batería. Si es seguro, permanece en un lugar
-        identificable. Evita desplazarte hacia zonas de riesgo.
+        Mantén la calma y cuida tu batería. Si es seguro, permanece en un lugar identificable. Evita
+        desplazarte hacia zonas de riesgo.
       </Txt>
 
       <Notice tone="warning" style={styles.notice}>
@@ -84,12 +81,7 @@ export default function AlertReceivedScreen() {
       </Notice>
 
       <Button label="Ver estado" onPress={() => router.replace('/sos/estado')} />
-      <Button
-        label="Ver mapa"
-        kind="secondary"
-        onPress={() => router.push('/(tabs)/mapa')}
-        style={styles.secondary}
-      />
+      <Button label="Ver mapa" kind="secondary" onPress={() => router.push('/(tabs)/mapa')} style={styles.secondary} />
     </Screen>
   );
 }
@@ -97,20 +89,19 @@ export default function AlertReceivedScreen() {
 const styles = StyleSheet.create({
   guard: { marginTop: space.md },
   guardAction: { marginTop: space.md },
-  markWrapper: { alignItems: 'center', marginTop: space.lg },
   mark: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    backgroundColor: color.successSurface,
+    width: 56,
+    height: 56,
+    marginTop: space.sm,
+    backgroundColor: color.thermal,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: { marginTop: space.md },
-  badgeRow: { alignItems: 'center', marginTop: 12 },
-  card: { marginTop: space.md },
-  cardLine: { marginTop: 8 },
+  badge: { marginTop: 12 },
+  record: { marginTop: space.md, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.border },
+  recordLine: { marginTop: 6 },
   body: { marginTop: space.md, color: color.textSecondary },
-  notice: { marginTop: space.md, marginBottom: space.md },
+  notice: { marginTop: space.md, marginBottom: space.lg },
   secondary: { marginTop: 12 },
 });

@@ -11,8 +11,11 @@ not-found page. Everything is read from and saved to the project API.
   changes and full history.
 - Staff accounts and teams, trails/places/signs/kits, safety content (drafts stay
   private), settings and audit log.
-- Maps with Leaflet + OpenStreetMap: in *Mapas y puntos* a point is placed by clicking
-  the map (only positions checked in the field); the incident detail shows the
+- Maps with Leaflet + OpenStreetMap: in *Mapas y puntos* trails, places (kits, aid
+  points, risk zones, accesses, viewpoints, geographic references) and signs are added
+  by clicking the map (only positions checked in the field), edited, published, retired
+  or deleted; *Publicar cambios* publishes all drafts at once and the page shows the
+  version visitors download and when it was published. The incident detail shows the
   visitor's GPS fix and the reference point.
 
 ## Run

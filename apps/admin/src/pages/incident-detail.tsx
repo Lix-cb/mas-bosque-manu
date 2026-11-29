@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '../components/icons';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -15,6 +15,8 @@ import {
   formatTime,
   statusTone,
 } from '../constants/incident-status';
+import { INCIDENT_COLOR } from '../constants/map-colors';
+import { asSentences } from '../constants/text';
 import { useApi } from '../hooks/use-api';
 import { useSession } from '../hooks/use-session';
 import { newActionId } from '../services/api';
@@ -120,10 +122,10 @@ function IncidentDetailView({ folio }: { folio: string }) {
   const reference = incident.reference;
   const pins: MapPin[] = [
     ...(location
-      ? [{ id: 'gps', lat: location.latitude, lng: location.longitude, label: 'GPS del visitante', color: '#D93636', size: 10 }]
+      ? [{ id: 'gps', lat: location.latitude, lng: location.longitude, label: 'GPS del visitante', color: INCIDENT_COLOR, size: 10 }]
       : []),
     ...(reference && reference.latitude !== null && reference.longitude !== null
-      ? [{ id: 'ref', lat: reference.latitude, lng: reference.longitude, label: `Referencia: ${reference.name}`, color: '#C2410C' }]
+      ? [{ id: 'ref', lat: reference.latitude, lng: reference.longitude, label: `Referencia: ${reference.name}`, color: '#A92911' }]
       : []),
   ];
   const mapFocus = pins[0] ? { lat: pins[0].lat, lng: pins[0].lng, zoom: 15 } : null;
@@ -131,12 +133,12 @@ function IncidentDetailView({ folio }: { folio: string }) {
   return (
     <div className={styles.stack}>
       <PageHead
-        title={`${incident.folio} · ${incident.title}`}
-        subtitle={`Recibido ${formatDateTime(incident.receivedAt)} · ${SOURCE_LABEL[incident.source]}`}
+        title={`${incident.folio}: ${incident.title}`}
+        subtitle={`Recibido el ${formatDateTime(incident.receivedAt)}. ${SOURCE_LABEL[incident.source]}.`}
         actions={
           <div className={styles.pageActions}>
             <Tag tone={statusTone[incident.status]}>{STATUS_LABEL[incident.status]}</Tag>
-            {incident.isTest ? <Tag tone="neutral">Prueba local</Tag> : null}
+            {incident.isTest ? <Tag tone="warning">Prueba local</Tag> : null}
             <Button kind="secondary" icon={<ArrowLeft size={17} aria-hidden />} onClick={() => navigate('/incidentes')}>
               Volver
             </Button>
@@ -162,8 +164,8 @@ function IncidentDetailView({ folio }: { folio: string }) {
               value={
                 location
                   ? `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}${
-                      location.accuracyM !== null ? ` · ±${Math.round(location.accuracyM)} m` : ''
-                    } · ${location.source === 'gps' ? 'GPS' : 'última conocida'} ${formatTime(location.capturedAt)}`
+                      location.accuracyM !== null ? `, ±${Math.round(location.accuracyM)} m` : ''
+                    }. ${location.source === 'gps' ? 'GPS' : 'Última conocida'} a las ${formatTime(location.capturedAt)}`
                   : 'Sin coordenadas'
               }
             />
@@ -173,7 +175,7 @@ function IncidentDetailView({ folio }: { folio: string }) {
               label="Asignado a"
               value={
                 incident.assignee
-                  ? `${incident.assignee.displayName}${incident.assignee.teamName ? ` · ${incident.assignee.teamName}` : ''}`
+                  ? `${incident.assignee.displayName}${incident.assignee.teamName ? `, ${incident.assignee.teamName}` : ''}`
                   : 'Sin asignar'
               }
             />
@@ -181,7 +183,7 @@ function IncidentDetailView({ folio }: { folio: string }) {
             {incident.closedAt ? (
               <Detail
                 label="Cerrado"
-                value={`${formatDateTime(incident.closedAt)}${incident.resolution ? ` · ${RESOLUTION_LABEL[incident.resolution]}` : ''}`}
+                value={`${formatDateTime(incident.closedAt)}${incident.resolution ? `. ${RESOLUTION_LABEL[incident.resolution]}` : ''}`}
               />
             ) : null}
           </div>
@@ -226,9 +228,9 @@ function IncidentDetailView({ folio }: { folio: string }) {
                 <option value="">Sin asignar</option>
                 {rescuers.map((member) => (
                   <option key={member.id} value={member.id}>
-                    {`${member.displayName}${member.teamName ? ` · ${member.teamName}` : ''} · ${
+                    {`${member.displayName}${member.teamName ? `, ${member.teamName}` : ''} (${
                       member.availability === 'en_turno' ? 'en turno' : member.availability === 'ocupado' ? 'ocupado' : 'fuera de turno'
-                    }`}
+                    })`}
                   </option>
                 ))}
               </select>
@@ -347,7 +349,7 @@ function eventDetail(event: IncidentEvent): string {
   const actor =
     event.actor.displayName ??
     (event.actor.type === 'visitante' ? 'App del visitante' : event.actor.type === 'sistema' ? 'Sistema' : 'Personal');
-  return event.note ? `${actor} · ${event.note}` : actor;
+  return event.note ? `${actor}: ${asSentences(event.note)}` : actor;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {

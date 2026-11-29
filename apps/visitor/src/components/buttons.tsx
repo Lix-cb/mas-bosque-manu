@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { CutButton } from '@/components/cut';
 import { Txt } from '@/components/typography';
-import { color, controlHeight, minTouchTarget, radius, space } from '@/constants/theme';
+import { color, controlHeight, cut, minTouchTarget, space } from '@/constants/theme';
 
 type Kind = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -17,8 +18,9 @@ type ButtonProps = {
 };
 
 /**
- * 52 px button with a 12 px radius. Kinds: solid green primary, outlined white
- * secondary, red danger (emergency) and a borderless ghost variant.
+ * 52 dp buttons. Primary is solid obsidian, secondary an obsidian outline, ghost plain
+ * text. Danger is lava with a cut corner and is kept for emergency actions only.
+ * All corners are square except the lava cut.
  */
 export function Button({
   label,
@@ -29,35 +31,54 @@ export function Button({
   accessibilityHint,
   style,
 }: ButtonProps) {
+  const labelTone = disabled
+    ? styles.labelDisabled
+    : kind === 'primary' || kind === 'danger'
+      ? styles.labelOnSolid
+      : styles.labelOnLight;
+
   return (
     <View style={style}>
-      <Pressable
-        onPress={disabled ? undefined : onPress}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityHint={accessibilityHint}
-        accessibilityState={{ disabled }}
-        style={({ pressed }) => [
-          styles.base,
-          kind === 'primary' && styles.primary,
-          kind === 'secondary' && styles.secondary,
-          kind === 'danger' && styles.danger,
-          kind === 'ghost' && styles.ghost,
-          disabled && styles.disabled,
-          pressed && !disabled && styles.pressed,
-        ]}
-      >
-        <Txt
-          variant="button"
-          style={[
-            kind === 'primary' || kind === 'danger' ? styles.labelOnSolid : styles.labelOnLight,
-            disabled && styles.labelDisabled,
+      {kind === 'danger' ? (
+        <CutButton
+          fill={color.lava}
+          pressedFill={color.lavaPressed}
+          disabledFill={color.surfaceSoft}
+          cut={cut.action}
+          onPress={onPress}
+          disabled={disabled}
+          accessibilityLabel={label}
+          accessibilityHint={accessibilityHint}
+          style={styles.base}
+        >
+          <Txt variant="button" style={labelTone}>
+            {label}
+          </Txt>
+        </CutButton>
+      ) : (
+        <Pressable
+          onPress={disabled ? undefined : onPress}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={accessibilityHint}
+          accessibilityState={{ disabled }}
+          style={({ pressed }) => [
+            styles.base,
+            kind === 'primary' && styles.primary,
+            kind === 'primary' && pressed && styles.primaryPressed,
+            kind === 'secondary' && styles.secondary,
+            kind === 'secondary' && pressed && styles.lightPressed,
+            kind === 'ghost' && styles.ghost,
+            kind === 'ghost' && pressed && styles.lightPressed,
+            disabled && styles.disabled,
           ]}
         >
-          {label}
-        </Txt>
-      </Pressable>
+          <Txt variant="button" style={[labelTone, kind === 'ghost' && styles.ghostLabel]}>
+            {label}
+          </Txt>
+        </Pressable>
+      )}
       {disabled && disabledHint ? (
         <Txt variant="support" tone="warningText" style={styles.hint}>
           {disabledHint}
@@ -84,8 +105,8 @@ export function IconButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      hitSlop={8}
-      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, style]}
+      hitSlop={4}
+      style={({ pressed }) => [styles.iconButton, pressed && styles.lightPressed, style]}
     >
       {children}
     </Pressable>
@@ -96,20 +117,20 @@ const styles = StyleSheet.create({
   base: {
     height: controlHeight,
     minHeight: minTouchTarget,
-    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.md,
   },
   primary: { backgroundColor: color.primary },
-  secondary: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.border },
-  danger: { backgroundColor: color.danger },
+  primaryPressed: { backgroundColor: color.primaryPressed },
+  secondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: color.slab },
   ghost: { backgroundColor: 'transparent' },
-  disabled: { backgroundColor: color.border, borderWidth: 0 },
-  pressed: { opacity: 0.78 },
+  lightPressed: { backgroundColor: color.surfaceSoft },
+  disabled: { backgroundColor: color.surfaceSoft, borderWidth: 0 },
   labelOnSolid: { color: color.textOnPrimary },
-  labelOnLight: { color: color.primary },
+  labelOnLight: { color: color.textPrimary },
   labelDisabled: { color: color.textMuted },
+  ghostLabel: { textDecorationLine: 'underline' },
   hint: { marginTop: space.sm },
   iconButton: {
     minWidth: minTouchTarget,

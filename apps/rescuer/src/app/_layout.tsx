@@ -1,18 +1,35 @@
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { color } from '@/constants/theme';
+import { color, fontFiles } from '@/constants/theme';
 import { AppStateProvider } from '@/context/app-state';
 import { useAppState } from '@/hooks/use-app-state';
 
-/** Root of the rescuer app: providers plus the root stack navigator. */
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+/**
+ * Root of the rescuer app: providers plus the root stack navigator. The splash stays up
+ * while the bundled fonts load; if they fail the app opens with the system font.
+ */
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
+  const ready = fontsLoaded || fontError !== null;
+
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+
+  if (!ready) return null;
+
   return (
     <SafeAreaProvider>
       <AppStateProvider>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <RootStack />
       </AppStateProvider>
     </SafeAreaProvider>
@@ -30,7 +47,7 @@ function RootStack() {
   if (session === 'restaurando') {
     return (
       <View style={styles.restoring} accessibilityLabel="Restaurando la sesión">
-        <ActivityIndicator color={color.textOnDark} />
+        <ActivityIndicator color={color.slab} />
       </View>
     );
   }
@@ -44,7 +61,9 @@ function RootStack() {
         animation: 'slide_from_right',
       }}
     >
-      <Stack.Protected guard={!signedIn}>
+      {/* A session restored when the app opens leaves "/" (sign-in): go to the inbox.
+          Without redirectTo the router falls back to "/(tabs)", which has no screen. */}
+      <Stack.Protected guard={!signedIn} redirectTo="/(tabs)/alertas">
         <Stack.Screen name="index" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
@@ -61,5 +80,5 @@ function RootStack() {
 }
 
 const styles = StyleSheet.create({
-  restoring: { flex: 1, backgroundColor: color.headerNavy, alignItems: 'center', justifyContent: 'center' },
+  restoring: { flex: 1, backgroundColor: color.background, alignItems: 'center', justifyContent: 'center' },
 });

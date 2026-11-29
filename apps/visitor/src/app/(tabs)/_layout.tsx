@@ -1,10 +1,12 @@
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TabBarIcon, TabBarLabel } from '@/components/tab-bar';
 import { color } from '@/constants/theme';
 
-/** Bottom tab navigator: Inicio (V04) · Mapa (V11) · Consejos (V13). */
+/** Bottom tab navigator: Inicio (V04), Mapa (V11) and Consejos (V13). */
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
@@ -12,17 +14,17 @@ export default function TabsLayout() {
         // Keep the icon above the label. Otherwise React Navigation switches to
         // "beside-icon" in landscape windows, which is the norm on desktop browsers.
         tabBarLabelPosition: 'below-icon',
-        tabBarActiveTintColor: color.primary,
-        tabBarInactiveTintColor: color.textSecondary,
+        tabBarActiveTintColor: color.textPrimary,
+        tabBarInactiveTintColor: color.textMuted,
         tabBarStyle: {
           backgroundColor: color.surface,
           borderTopColor: color.border,
           borderTopWidth: 1,
-          height: 64,
-          paddingTop: 6,
-          paddingBottom: 8,
+          height: 72 + insets.bottom,
+          paddingTop: 8,
+          paddingBottom: 8 + insets.bottom,
         },
-        tabBarItemStyle: { paddingVertical: 2 },
+        tabBarItemStyle: { paddingVertical: 0 },
       }}
     >
       <Tabs.Screen
@@ -48,7 +50,7 @@ export default function TabsLayout() {
         options={{
           title: 'Consejos',
           tabBarAccessibilityLabel: 'Consejos de seguridad',
-          tabBarIcon: ({ focused }) => <TabBarIcon name="shield" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabBarIcon name="book" focused={focused} />,
           tabBarLabel: ({ focused }) => <TabBarLabel focused={focused}>Consejos</TabBarLabel>,
         }}
       />

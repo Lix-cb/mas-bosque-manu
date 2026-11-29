@@ -1,4 +1,3 @@
-import { Feather } from '@expo/vector-icons';
 import {
   Pressable,
   StyleSheet,
@@ -10,11 +9,16 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { color, controlHeight, elevation, iconSize, minTouchTarget, radius, space, typography } from '@/constants/theme';
+import { CutButton } from '@/components/cut';
+import { Diamond, Icon, type IconName } from '@/components/icon';
+import { color, controlHeight, cut, minTouchTarget, resolveFont, space, typography, type ColorToken } from '@/constants/theme';
 
 type Variant = keyof typeof typography;
 
-/** Text with the app's type scale. Supporting text defaults to the secondary color. */
+/**
+ * Text on the Geologica scale. Supporting text defaults to the secondary color. A
+ * `fontWeight` in `style` picks the matching font file, so weights stay real on Android.
+ */
 export function Txt({
   variant = 'body',
   tone,
@@ -23,28 +27,26 @@ export function Txt({
   ...rest
 }: TextProps & {
   variant?: Variant;
-  tone?: keyof typeof color;
+  tone?: ColorToken;
   center?: boolean;
   style?: StyleProp<TextStyle>;
 }) {
-  const fallback =
-    variant === 'support' || variant === 'caption' ? color.textSecondary : color.textBody;
+  const fallback = variant === 'support' || variant === 'caption' ? color.textSecondary : color.textBody;
   return (
     <Text
       {...rest}
-      style={[
-        typography[variant],
-        { color: tone ? color[tone] : fallback },
-        center && { textAlign: 'center' },
-        style,
-      ]}
+      style={resolveFont([typography[variant], { color: tone ? color[tone] : fallback }, center && { textAlign: 'center' }, style])}
     />
   );
 }
 
 type ButtonKind = 'primary' | 'secondary' | 'danger' | 'ghost';
 
-/** Button with an optional hint that explains why it is disabled. */
+/**
+ * 52 dp buttons with an optional hint that explains why they are disabled. Primary is
+ * solid obsidian, secondary an obsidian outline, ghost plain text. Danger is lava with
+ * a cut corner, kept for taking an alert and the steps of an emergency.
+ */
 export function Button({
   label,
   onPress,
@@ -64,36 +66,52 @@ export function Button({
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const labelTone = disabled
+    ? styles.buttonLabelDisabled
+    : kind === 'primary' || kind === 'danger'
+      ? styles.buttonLabelSolid
+      : styles.buttonLabelLight;
   return (
     <View style={style}>
-      <Pressable
-        onPress={disabled ? undefined : onPress}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityHint={accessibilityHint}
-        accessibilityState={{ disabled }}
-        style={({ pressed }) => [
-          styles.button,
-          !fullWidth && styles.buttonInline,
-          kind === 'primary' && styles.buttonPrimary,
-          kind === 'secondary' && styles.buttonSecondary,
-          kind === 'danger' && styles.buttonDanger,
-          kind === 'ghost' && styles.buttonGhost,
-          disabled && styles.buttonDisabled,
-          pressed && !disabled && styles.pressed,
-        ]}
-      >
-        <Txt
-          variant="button"
-          style={[
-            kind === 'primary' || kind === 'danger' ? styles.buttonLabelSolid : styles.buttonLabelLight,
-            disabled && styles.buttonLabelDisabled,
+      {kind === 'danger' ? (
+        <CutButton
+          fill={color.lava}
+          pressedFill={color.lavaPressed}
+          disabledFill={color.surfaceSoft}
+          cut={cut.action}
+          onPress={onPress}
+          disabled={disabled}
+          accessibilityLabel={label}
+          accessibilityHint={accessibilityHint}
+          style={[styles.button, !fullWidth && styles.buttonInline]}
+        >
+          <Txt variant="button" style={labelTone}>
+            {label}
+          </Txt>
+        </CutButton>
+      ) : (
+        <Pressable
+          onPress={disabled ? undefined : onPress}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={accessibilityHint}
+          accessibilityState={{ disabled }}
+          style={({ pressed }) => [
+            styles.button,
+            !fullWidth && styles.buttonInline,
+            kind === 'primary' && styles.buttonPrimary,
+            kind === 'primary' && pressed && styles.buttonPrimaryPressed,
+            kind === 'secondary' && styles.buttonSecondary,
+            kind !== 'primary' && pressed && styles.buttonLightPressed,
+            disabled && styles.buttonDisabled,
           ]}
         >
-          {label}
-        </Txt>
-      </Pressable>
+          <Txt variant="button" style={[labelTone, kind === 'ghost' && styles.ghostLabel]}>
+            {label}
+          </Txt>
+        </Pressable>
+      )}
       {disabled && disabledHint ? (
         <Txt variant="support" tone="warning" style={styles.buttonHint}>
           {disabledHint}
@@ -103,6 +121,7 @@ export function Button({
   );
 }
 
+/** Flat jal-light panel with square corners. Tinted tones carry a state. */
 export function Card({
   children,
   tone = 'surface',
@@ -129,7 +148,7 @@ export function Card({
   );
 }
 
-/** Row with an icon in a tinted square (R03, R05, R06, R07). */
+/** Row with a faceted icon on a square plate (R03, R05, R06, R07). */
 export function IconRow({
   icon,
   title,
@@ -137,14 +156,14 @@ export function IconRow({
   tone = 'info',
   style,
 }: {
-  icon: React.ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   title: string;
   detail?: string;
   tone?: 'info' | 'success' | 'warning';
   style?: StyleProp<ViewStyle>;
 }) {
   const palette = {
-    info: { bg: color.surfaceSoft, fg: color.primary },
+    info: { bg: color.surfaceSoft, fg: color.textPrimary },
     success: { bg: color.successSurface, fg: color.success },
     warning: { bg: color.warningSurface, fg: color.warning },
   }[tone];
@@ -152,7 +171,7 @@ export function IconRow({
   return (
     <View style={[styles.iconRow, style]}>
       <View style={[styles.iconBadge, { backgroundColor: palette.bg }]}>
-        <Feather name={icon} size={iconSize.sm} color={palette.fg} />
+        <Icon name={icon} size={20} tint={palette.fg} />
       </View>
       <View style={styles.iconRowText}>
         <Txt variant="bodyStrong" tone="textPrimary">
@@ -170,21 +189,23 @@ export function IconRow({
 
 export type ChipTone = 'danger' | 'warning' | 'info' | 'success' | 'neutral';
 
-const chipPalette: Record<ChipTone, { bg: string; fg: string }> = {
-  danger: { bg: color.dangerSurface, fg: color.danger },
-  warning: { bg: color.warningSurface, fg: color.warning },
-  info: { bg: color.surfaceSoft, fg: color.primary },
-  success: { bg: color.successSurface, fg: color.success },
-  neutral: { bg: color.neutralSurface, fg: color.textSecondary },
+const chipPalette: Record<ChipTone, { bg: string; fg: string; border: string; mark: string }> = {
+  danger: { bg: color.dangerSurface, fg: color.dangerText, border: color.dangerBorder, mark: color.lava },
+  warning: { bg: color.warningSurface, fg: color.warning, border: color.warningBorder, mark: color.sulfur },
+  info: { bg: color.surface, fg: color.textPrimary, border: color.border, mark: color.slab },
+  success: { bg: color.successSurface, fg: color.success, border: color.successBorder, mark: color.thermal },
+  neutral: { bg: color.neutralSurface, fg: color.textSecondary, border: color.border, mark: color.textMuted },
 };
 
-/** Uppercase pill used for priority and status (ALTA, NUEVA, RECIBIDO…). */
+/** Square tag with a diamond mark, for priority and status. */
 export function Tag({ label, tone, style }: { label: string; tone: ChipTone; style?: StyleProp<ViewStyle> }) {
   const palette = chipPalette[tone];
+  const text = label.charAt(0).toLocaleUpperCase('es-MX') + label.slice(1);
   return (
-    <View style={[styles.tag, { backgroundColor: palette.bg }, style]}>
-      <Txt variant="overline" style={{ color: palette.fg }}>
-        {label.toLocaleUpperCase('es-MX')}
+    <View style={[styles.tag, { backgroundColor: palette.bg, borderColor: palette.border }, style]}>
+      <Diamond size={8} fill={palette.mark} stroke={tone === 'warning' ? color.sulfurText : undefined} />
+      <Txt variant="caption" style={[styles.tagLabel, { color: palette.fg }]}>
+        {text}
       </Txt>
     </View>
   );
@@ -201,18 +222,17 @@ export function Notice({
   style?: StyleProp<ViewStyle>;
 }) {
   const palette = {
-    info: { bg: color.surfaceSoft, border: color.infoBorder, fg: color.primaryDeep, icon: 'info' as const },
-    warning: { bg: color.warningSurface, border: color.warningBorder, fg: color.warning, icon: 'alert-triangle' as const },
-    danger: { bg: color.dangerSurface, border: color.dangerBorder, fg: color.danger, icon: 'alert-circle' as const },
-    success: { bg: color.successSurface, border: color.successBorder, fg: color.success, icon: 'check-circle' as const },
+    info: { bg: color.infoSurface, border: color.infoBorder, fg: color.textPrimary, icon: 'info' as const },
+    warning: { bg: color.warningSurface, border: color.warningBorder, fg: color.warning, icon: 'alert' as const },
+    danger: { bg: color.dangerSurface, border: color.dangerBorder, fg: color.dangerText, icon: 'error' as const },
+    success: { bg: color.successSurface, border: color.successBorder, fg: color.success, icon: 'confirmed' as const },
   }[tone];
 
   return (
-    <View
-      accessibilityRole="alert"
-      style={[styles.notice, { backgroundColor: palette.bg, borderColor: palette.border }, style]}
-    >
-      <Feather name={palette.icon} size={16} color={palette.fg} style={styles.noticeIcon} />
+    <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: palette.bg, borderColor: palette.border }, style]}>
+      <View style={styles.noticeIcon}>
+        <Icon name={palette.icon} size={18} tint={palette.fg} />
+      </View>
       <Txt variant="support" style={[styles.noticeText, { color: palette.fg }]}>
         {children}
       </Txt>
@@ -224,25 +244,24 @@ const styles = StyleSheet.create({
   button: {
     height: controlHeight,
     minHeight: minTouchTarget,
-    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: space.lg,
   },
   buttonInline: { alignSelf: 'flex-start' },
   buttonPrimary: { backgroundColor: color.primary },
-  buttonSecondary: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.border },
-  buttonDanger: { backgroundColor: color.danger },
-  buttonGhost: { backgroundColor: 'transparent' },
-  buttonDisabled: { backgroundColor: color.border },
-  buttonLabelSolid: { color: color.textOnDark },
-  buttonLabelLight: { color: color.primary },
+  buttonPrimaryPressed: { backgroundColor: color.primaryPressed },
+  buttonSecondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: color.slab },
+  buttonLightPressed: { backgroundColor: color.surfaceSoft },
+  buttonDisabled: { backgroundColor: color.surfaceSoft, borderWidth: 0 },
+  buttonLabelSolid: { color: color.textOnPrimary },
+  buttonLabelLight: { color: color.textPrimary },
   buttonLabelDisabled: { color: color.textMuted },
+  ghostLabel: { textDecorationLine: 'underline' },
   buttonHint: { marginTop: space.sm },
-  pressed: { opacity: 0.78 },
 
-  card: { borderRadius: radius.md, padding: space.md },
-  cardSurface: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.border, ...elevation.card },
+  card: { padding: space.md },
+  cardSurface: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.divider },
   cardSoft: { backgroundColor: color.surfaceSoft },
   cardSuccess: { backgroundColor: color.successSurface },
   cardDanger: { backgroundColor: color.dangerSurface },
@@ -252,19 +271,26 @@ const styles = StyleSheet.create({
   iconBadge: {
     width: 36,
     height: 36,
-    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconRowText: { flex: 1, paddingTop: 2 },
   iconRowDetail: { marginTop: 2 },
 
-  tag: { borderRadius: radius.pill, paddingVertical: 5, paddingHorizontal: 10, alignSelf: 'flex-start' },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    borderWidth: 1,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+  },
+  tagLabel: { fontWeight: '600' },
 
   notice: {
     flexDirection: 'row',
-    gap: space.sm,
-    borderRadius: radius.md,
+    gap: 10,
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 12,

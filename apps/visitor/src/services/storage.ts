@@ -33,5 +33,7 @@ export async function removeItem(key: string): Promise<void> {
 export const STORAGE_KEYS = {
   serverUrl: 'mbm.visitante.servidor.v1',
   contentPack: 'mbm.visitante.paquete.v1',
+  /** Changes of the last map update, kept until the visitor dismisses the notice. */
+  packUpdate: 'mbm.visitante.novedades.v1',
   onboarding: 'mbm.visitante.preparacion.v1',
 } as const;

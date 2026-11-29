@@ -1,9 +1,10 @@
-import { KeyRound, Pencil, Plus, ShieldCheck, UserCheck, UserX, Users } from 'lucide-react';
+import { KeyRound, Pencil, Plus, ShieldCheck, UserCheck, UserX, Users } from '../components/icons';
 import { useState } from 'react';
 
 import { Button, Card, Field, ListRow, Modal, Notice, PageHead, Tag, type TagTone } from '../components/ui';
 import { fieldStyles } from '../components/ui-styles';
 import { formatDateTime } from '../constants/incident-status';
+import { asSentences } from '../constants/text';
 import { useApi } from '../hooks/use-api';
 import { useSession } from '../hooks/use-session';
 import type { StaffAvailability, StaffMember, StaffRole, Team, TeamAvailability } from '../types/models';
@@ -100,7 +101,7 @@ export function RescuersPage() {
             key={team.id}
             icon={<Users size={19} />}
             title={team.name}
-            detail={`${team.note || 'Sin nota'} · ${team.members} ${team.members === 1 ? 'integrante' : 'integrantes'} · ${team.openIncidents} incidentes abiertos`}
+            detail={`${team.note ? asSentences(team.note) : 'Sin nota'}. ${team.members} ${team.members === 1 ? 'integrante' : 'integrantes'}, ${team.openIncidents} ${team.openIncidents === 1 ? 'incidente abierto' : 'incidentes abiertos'}.`}
             right={
               <div className={styles.inlineActions}>
                 <Tag tone={TEAM_TONE[team.availability]}>{TEAM_LABEL[team.availability]}</Tag>
@@ -130,11 +131,11 @@ export function RescuersPage() {
             key={member.id}
             icon={member.isActive ? <UserCheck size={19} /> : <UserX size={19} />}
             title={`${member.displayName}${member.id === profile?.id ? ' (tú)' : ''}`}
-            detail={`${member.email} · ${member.role === 'administrador' ? 'Administración' : 'Rescatista'} · ${
-              member.teamName ?? 'Sin equipo'
-            } · ${STAFF_AVAILABILITY[member.availability]} · ${member.openAssignments} abiertos · último acceso ${
+            detail={`${member.email}. ${member.role === 'administrador' ? 'Administración' : 'Rescatista'}, ${
+              member.teamName ?? 'sin equipo'
+            }, ${STAFF_AVAILABILITY[member.availability].toLocaleLowerCase('es-MX')}. ${member.openAssignments} abiertos. Último acceso: ${
               member.lastLoginAt ? formatDateTime(member.lastLoginAt) : 'nunca'
-            }`}
+            }.`}
             right={
               <div className={styles.inlineActions}>
                 <Tag tone={member.isActive ? 'success' : 'neutral'}>{member.isActive ? 'Activa' : 'Desactivada'}</Tag>

@@ -35,7 +35,7 @@ npm run start:offline        # same port, for a laptop without internet
 Test accounts: `rescate.alfa@bosque.test` and `rescate.bravo@bosque.test` (password in
 the root README). The API address can be changed on the sign-in screen or in *Perfil*.
 
-Standalone APK (no Expo Go, no Metro): see the root README, *Standalone Android build*.
+Standalone APK (no Expo Go, no Metro): see the root README, *APK para Android*.
 `plugins/with-cleartext-http.js` lets the release build call the API over plain HTTP on
 the local network.
 

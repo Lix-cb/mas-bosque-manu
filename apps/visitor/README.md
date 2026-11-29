@@ -34,7 +34,7 @@ npm run start:offline  # same, for a laptop without internet
 The API address is found automatically (the laptop running Expo, port 4000). To change
 it, tap the amber strip → *Servidor del parque*, or copy `.env.example` to `.env`.
 
-Standalone APK (no Expo Go, no Metro): see the root README, *Standalone Android build*.
+Standalone APK (no Expo Go, no Metro): see the root README, *APK para Android*.
 `plugins/with-cleartext-http.js` lets the release build call the API over plain HTTP on
 the local network.
 

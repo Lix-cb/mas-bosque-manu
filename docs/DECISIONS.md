@@ -343,7 +343,7 @@ in the apps pretends to use it.
 
 ### ADR-024 · Visual identity: Caldera
 
-On 28 November 2026 the owner compared three visual directions in a separate lab app
+On 28 November 2026 we compared three visual directions in a separate lab app
 (`design-lab/`, which the apps never import) and chose **Caldera**. It takes its colours
 from the forest's volcanic ground: jal (pumice) grey, obsidian, lava, sulfur and the
 green of the hot springs. The visitor and rescuer apps follow the lab's Caldera screens.

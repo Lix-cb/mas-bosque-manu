@@ -137,7 +137,6 @@ apps/api        API, migraciones SQL, datos de prueba y pruebas
 apps/admin      Panel web de administración
 apps/visitor    App del visitante
 apps/rescuer    App del rescatista
-design-lab      Comparación de propuestas visuales
 docs            Arquitectura y decisiones (en inglés)
 references      Exportación de Figma de la etapa 2
 scripts         Inicio local y verificaciones

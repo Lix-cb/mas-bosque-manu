@@ -24,6 +24,9 @@ apps/rescuer/ios/
 *.aab
 deliverables/
 
+# Visual design lab (kept locally, not published)
+design-lab/
+
 # Signing keys and certificates
 *.jks
 *.keystore

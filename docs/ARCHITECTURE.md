@@ -1,4 +1,4 @@
-# Architecture — Más Bosque Manu
+# Architecture: Más Botón Manu
 
 Three client apps and one API. The API is the only part that talks to the database; the
 clients only call the API over HTTP. For the field test everything runs on the park's

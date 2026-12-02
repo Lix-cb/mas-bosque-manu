@@ -1,4 +1,4 @@
-# Architecture decisions — Más Bosque Manu
+# Architecture decisions: Más Botón Manu
 
 Decisions we made while building the screens and navigation (ADR-001 to ADR-008) and
 then the backend and the functional apps (ADR-009 onwards).

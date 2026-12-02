@@ -4,9 +4,10 @@
 **Applies to:** visitor app 1.1.0, rescuer app 1.1.0 and the admin panel, December 2026
 
 This manual is for the people who use the system: visitors of Bosque La Primavera, the
-rescue brigade and park coordination. Every screen is in Spanish, so this manual quotes button
-and screen names exactly as they appear, in *italics*, with an English explanation the first
-time they appear.
+rescue brigade and park coordination. The apps show the name and logo of Más Bosque Manu,
+the association that operates the service. Every screen is in Spanish, so this manual quotes
+button and screen names exactly as they appear, in *italics*, with an English explanation the
+first time they appear.
 
 ## Important notices
 
